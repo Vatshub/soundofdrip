@@ -737,6 +737,42 @@
     .cards.six .card { min-height: 300px; padding: 14px; }
     .cards.six .pdrop { top: 40px; left: 50%; right: auto; margin-left: -31%; width: 62%; }   /* centred under the number and arrow */
   }
+  /* VENTURE DROPS (30 Nov) */
+  /* The Ventures chapter uses the same tall two-per-row layout as the AI cards */
+  .cards.duo { grid-template-columns: repeat(2, 1fr); gap: 16px; }
+  .cards.duo .card { min-height: 360px; }
+  .cards.duo .pdrop { top: 18px; right: 58px; width: 54%; max-width: 230px; }
+  /* Mystery drop: no picture, just liquid light turning slowly inside the drop */
+  .pdrop .pmyst {
+    position: absolute; inset: -30%;
+    background: conic-gradient(from 0deg,
+      color-mix(in srgb, var(--accent) 85%, #fff), #1a0d05 25%,
+      color-mix(in srgb, var(--accent) 60%, #7a2cff) 50%, #05070c 70%,
+      color-mix(in srgb, var(--accent) 85%, #fff));
+    filter: blur(14px) saturate(1.2);
+    animation: myst-swirl 9s linear infinite;
+  }
+  .pdrop .pq {                                    /* the "?" floating in the middle of the drop */
+    position: absolute; inset: 0; display: grid; place-items: center;
+    font-size: clamp(2.6rem, 7vw, 4.6rem); font-weight: 700; color: rgba(255, 255, 255, .92);
+    text-shadow: 0 0 18px var(--accent), 0 0 42px color-mix(in srgb, var(--accent) 60%, transparent);
+    animation: myst-pulse 3.2s ease-in-out infinite;
+  }
+  @keyframes myst-swirl { to { transform: rotate(360deg); } }
+  @keyframes myst-pulse { 0%, 100% { opacity: .55; scale: .94; } 50% { opacity: 1; scale: 1.04; } }
+  /* Apps card: two smaller drops, one per app; the second sits lower and wobbles out of step */
+  .cards.duo .pdrop.app1 { width: 34%; max-width: 150px; right: 44%; top: 34px; }
+  .cards.duo .pdrop.app2 { width: 34%; max-width: 150px; right: 58px; top: 92px; animation-delay: -1.8s; }
+  .pdrop.app2 .pdrip { animation-delay: 2.8s; }
+  .pdrop.app1 .pimg, .pdrop.app2 .pimg { inset: -4%; }
+  @media (max-width: 700px) {
+    .cards.duo { gap: 10px; }
+    .cards.duo .card { min-height: 300px; padding: 14px; }
+    .cards.duo .pdrop { top: 40px; left: 50%; right: auto; margin-left: -31%; width: 62%; }
+    .cards.duo .pdrop.app1 { width: 40%; margin-left: -42%; top: 40px; }
+    .cards.duo .pdrop.app2 { width: 40%; margin-left: -2%; top: 76px; }   /* kept clear of the title */
+  }
+  @media (prefers-reduced-motion: reduce) { .pdrop .pmyst, .pdrop .pq { animation: none; } }
   /* The AI chapter's two buttons, stacked: the rectangular agents button on top, the big round one below */
   .ai-btns { margin-top: 5vh; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
   .ai-btns .cta { margin-top: 0; }
@@ -1188,15 +1224,18 @@
       <p class="kicker">Chapter 03</p>
       <h2 data-split>Ventures</h2>
       <p class="lead rise" style="--d:250ms">Some ideas are best revealed at the drop. I'm building something new for creators and musicians. Watch this space.</p>
-      <div class="cards">
+      <div class="cards duo">
         <!-- CARD 01: Drip's creator platform. Name not final, so it stays a mystery until launch. -->
         <a class="card rise" style="--d:350ms" href="#" data-tilt data-hover>
+          <span class="pdrop" aria-hidden="true"><span class="pmyst"></span><span class="pq">?</span><span class="pglint"></span><i class="pdrip"></i></span>
           <span class="num">01</span><span class="go" aria-hidden="true">→</span>
           <div><h3>Something new for creators</h3><p>Coming soon</p></div>
         </a>
         <!-- CARD 02: Drip's apps for musicians. Opens apps.html, a page listing every app with a download button.
              (apps.html sits next to this file; once live, soundofdrip.com/apps opens it.) -->
         <a class="card rise" style="--d:450ms" href="/apps" data-tilt data-hover>
+          <span class="pdrop app1" aria-hidden="true"><span class="pimg" style="background-image:url(media/apps/songscan_icon.webp)"></span><span class="pglint"></span><i class="pdrip"></i></span>
+          <span class="pdrop app2" aria-hidden="true"><span class="pimg" style="background-image:url(media/apps/royalty_icon.webp)"></span><span class="pglint"></span><i class="pdrip"></i></span>
           <span class="num">02</span><span class="go" aria-hidden="true">→</span>
           <div><h3>Apps for musicians</h3><p>SongScan · Drip Music Royalty Calculator · more coming</p></div>
         </a>
