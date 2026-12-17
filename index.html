@@ -1008,6 +1008,108 @@
   }
 </style>
 <!-- FREE GUIDE CSS END -->
+<!-- HERO BUTTONS CSS START -->
+<style>
+  /* Hero buttons: glass pills, each lit in its own sheet colour (--c = red,green,blue) */
+  .hb { margin-top: 3.6vh; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .hb-row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+  .hb-btn { font: inherit; font-weight: 600; font-size: 1rem; letter-spacing: .02em; color: #f2f2f5; cursor: pointer;
+    padding: 15px 26px; min-height: 52px; border-radius: 999px; border: 1px solid rgba(var(--c), .55);
+    background: rgba(var(--c), .14); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    box-shadow: inset 0 0 22px rgba(var(--c), .18); transition: background .3s, box-shadow .3s, border-color .3s; }
+  .hb-btn:hover, .hb-btn:focus-visible { background: rgba(var(--c), .32); border-color: rgb(var(--c)); box-shadow: 0 0 34px rgba(var(--c), .45); outline: none; }
+  .hb-btn:active { scale: .97; }
+  .hb-hello { display: none; }                  /* laptop: Say hello is the soft link instead */
+  .hb-soft { font: inherit; font-size: .9rem; color: rgba(238,244,248,.72); background: none; border: 0; cursor: pointer;
+    text-decoration: underline; text-underline-offset: 5px; text-decoration-color: rgba(80,160,255,.6); padding: 6px; }
+  .hb-soft:hover { color: #fff; }
+  @media (max-width: 640px) {                  /* phone: four equal buttons, 2 x 2 */
+    .hb { margin-top: 2.6vh; width: 100%; }
+    .hb-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 360px; }
+    .hb-btn { padding: 12px 10px; font-size: .92rem; min-height: 50px; }
+    .hb-hello { display: block; }
+    .hb-soft { display: none; }
+  }
+
+  /* The sheets: hidden until opened. Phones: slide up from the bottom. Laptops: a centred panel. */
+  .hs[hidden] { display: none; }
+  .hs { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; }
+  .hs-back { position: absolute; inset: 0; background: rgba(4,6,10,.74); backdrop-filter: blur(6px); }
+  .hs-panel { position: relative; width: min(820px, calc(100% - 32px)); max-height: calc(100svh - 32px); overflow: auto;
+    background: #0b0d13; color: #f2f2f5; border: 1px solid rgba(var(--c), .35); border-radius: 22px;
+    box-shadow: 0 0 80px rgba(var(--c), .18); display: grid; grid-template-columns: 250px 1fr; gap: 28px; padding: 28px;
+    animation: hs-in .35s ease both; }
+  .hs-panel:focus { outline: none; }
+  .hs-panel.solo { grid-template-columns: 1fr; width: min(560px, calc(100% - 32px)); }   /* Say hello: no picture column */
+  .hs-panel.wide { grid-template-columns: 1fr; }                                          /* a landscape clip sits on top */
+  @keyframes hs-in { from { opacity: 0; transform: translateY(24px); } }
+  @media (prefers-reduced-motion: reduce) { .hs-panel { animation: none; } }
+  .hs-media { display: flex; flex-direction: column; gap: 12px; }
+  .hs-media video { width: 100%; aspect-ratio: 9/16; object-fit: cover; border-radius: 14px; background: #000; display: block; }
+  .wide .hs-media video { aspect-ratio: 16/9; max-height: 260px; }
+  .hs-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+  .hs-tags li { font-size: .72rem; padding: 6px 10px; border-radius: 999px; background: rgba(var(--c), .14); border: 1px solid rgba(var(--c), .35); color: #e8e9ef; }
+  .hs-k { font-size: .72rem; letter-spacing: .26em; text-transform: uppercase; color: rgb(var(--c)); font-weight: 600; margin: 0; }
+  .hs h2 { margin: 8px 0 6px; font-size: clamp(1.5rem, 3vw, 2rem); line-height: 1.1; }
+  .hs-sub { margin: 0 0 16px; color: #a7a9b4; font-size: .95rem; line-height: 1.5; }
+  .hs form { display: flex; flex-direction: column; gap: 12px; }
+  .hs label, .hs fieldset { font-size: .8rem; color: #c9cbd4; display: flex; flex-direction: column; gap: 6px; }
+  .hs fieldset { border: 0; padding: 0; margin: 0; }
+  .hs legend { padding: 0; margin-bottom: 6px; }
+  .hs input:not([type=radio]):not([type=checkbox]), .hs select, .hs textarea { font: inherit; font-size: 1rem; color: #f2f2f5; background: #12141b;
+    border: 1px solid #2a2d38; border-radius: 12px; padding: 12px 14px; min-height: 46px; box-sizing: border-box; width: 100%; color-scheme: dark; }
+  .hs textarea { min-height: 110px; resize: vertical; }
+  .hs input:focus, .hs select:focus, .hs textarea:focus { outline: 2px solid rgb(var(--c)); outline-offset: 1px; border-color: transparent; }
+  .hs-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .hs-phone { display: grid; grid-template-columns: 112px 1fr; gap: 8px; }
+  .hs-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .hs-chip input { position: absolute; opacity: 0; pointer-events: none; }        /* the real radio/checkbox, hidden */
+  .hs-chip span { display: inline-block; padding: 9px 14px; border-radius: 999px; border: 1px solid #2a2d38; background: #12141b;
+    color: #d6d8e0; font-size: .88rem; cursor: pointer; transition: background .2s, border-color .2s; }
+  .hs-chip input:checked + span { background: rgba(var(--c), .28); border-color: rgb(var(--c)); color: #fff; }
+  .hs-chip input:focus-visible + span { outline: 2px solid rgb(var(--c)); outline-offset: 2px; }
+  .hs-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }   /* bot trap: people never see it */
+  .hs-go { margin-top: 4px; min-height: 50px; border: 0; border-radius: 999px; background: rgb(var(--c)); color: #04060a;
+    font: inherit; font-weight: 700; font-size: 1rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0 26px; text-decoration: none; }
+  .hs-go[disabled] { opacity: .6; cursor: wait; }
+  .hs-ghost { background: none; border: 1px solid rgba(var(--c), .6); color: #f2f2f5; }
+  .hs-msg { font-size: .85rem; min-height: 1.2em; color: #ff8f9b; margin: 0; }
+  .hs-link { font-size: .85rem; color: #c9cbd4; text-decoration: underline; text-underline-offset: 4px; }
+  .hs-link:hover { color: #fff; }
+  .hs-done[hidden], .hs form[hidden] { display: none; }
+  .hs-done { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+  .hs-x { position: absolute; top: 12px; right: 12px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(255,255,255,.06); color: #f2f2f5; font-size: 1.4rem; cursor: pointer; z-index: 2; }
+  .hs .soc-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 6px; }
+  .hs .soc { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--bc); background: #12141b; border: 1px solid #2a2d38; }
+  .hs .soc:hover { border-color: var(--bc); }
+
+  /* Build an AI agent: a little pipeline, a dot runs Idea → Script → Voice → Render → Post */
+  .hs-pipe { position: relative; display: flex; flex-direction: column; gap: 14px; padding: 18px 16px; border-radius: 14px;
+    background: radial-gradient(circle at 30% 0%, rgba(var(--c), .16), transparent 70%), #10121a; border: 1px solid rgba(var(--c), .25); }
+  .hs-pipe::before { content: ""; position: absolute; left: 33px; top: 30px; bottom: 30px; width: 2px; background: rgba(var(--c), .3); }
+  .hs-node { position: relative; display: flex; align-items: center; gap: 12px; font-size: .88rem; color: #e8e9ef; }
+  .hs-node b { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-size: .9rem;
+    background: #0b0d13; border: 1px solid rgba(var(--c), .5); position: relative; z-index: 1; animation: hs-lit 5s infinite; animation-delay: calc(var(--i) * 1s); }
+  .hs-node small { display: block; color: #8d909c; font-size: .72rem; }
+  @keyframes hs-lit { 0%, 18% { background: rgb(var(--c)); color: #04060a; box-shadow: 0 0 18px rgba(var(--c), .7); } 24%, 100% { background: #0b0d13; color: inherit; box-shadow: none; } }
+  @media (prefers-reduced-motion: reduce) { .hs-node b { animation: none; } }
+
+  @media (max-width: 640px) {
+    .hs { align-items: flex-end; }
+    .hs-panel, .hs-panel.solo { width: 100%; max-height: 92svh; border-radius: 22px 22px 0 0; grid-template-columns: 1fr; gap: 16px; padding: 22px 18px 28px; animation-name: hs-up; }
+    @keyframes hs-up { from { transform: translateY(100%); } }
+    .hs-media { order: 0; }
+    .hs-media video, .wide .hs-media video { aspect-ratio: 16/9; max-height: 190px; }   /* phone: a short strip, the form matters more */
+    .hs-pipe { flex-direction: row; justify-content: space-between; padding: 14px 10px; }
+    .hs-pipe::before { left: 26px; right: 26px; top: 31px; bottom: auto; width: auto; height: 2px; }
+    .hs-node { flex-direction: column; gap: 6px; font-size: .7rem; text-align: center; }
+    .hs-node small { display: none; }
+    .hs-two { grid-template-columns: 1fr; }
+    .hs .soc-row { gap: 7px; }
+    .hs .soc { width: 40px; height: 40px; }   /* all seven icons fit on one line */
+  }
+</style>
+<!-- HERO BUTTONS CSS END -->
 </head>
 
 <body>
@@ -1061,6 +1163,17 @@
     <div class="hero-inner" data-reveal>
       <h1 data-split data-react>Sound of Drip</h1>
       <p class="tagline rise" style="--d:500ms">Once navigated the oceans. Now I navigate sound, cinema, and artificial intelligence. I make music, direct AI films, engineer multi-agent systems, and create festivals I perform at.</p>
+<!-- HERO BUTTONS BUTTONS START -->
+      <div class="hb rise" style="--d:750ms">
+        <div class="hb-row">
+        <button class="hb-btn" type="button" data-hb="live" style="--c:232,36,58" data-hover>Book Drip live</button>
+        <button class="hb-btn" type="button" data-hb="film" style="--c:184,125,255" data-hover>Make an AI film</button>
+        <button class="hb-btn" type="button" data-hb="agent" style="--c:64,224,196" data-hover>Build an AI agent</button>
+        <button class="hb-btn hb-hello" type="button" data-hb="hello" style="--c:80,160,255" data-hover>Say hello</button>
+        </div>
+        <button class="hb-soft" type="button" data-hb="hello" data-hover>Or just say hello <span aria-hidden="true">→</span></button>
+      </div>
+<!-- HERO BUTTONS BUTTONS END -->
       <!-- Proof up front: a small button to the Press page, so bookers and brands see it before they scroll -->
     </div>
     <div class="scroll-hint">Scroll</div>
@@ -1194,7 +1307,7 @@
            live_02 to 04 = his three 9:16 edits (r1, r2, r3). Loops = 10 s from 2 s in, silent. -->
       <div class="live">
         <p class="pipe-label">Live · on stage</p>
-        <div class="live-grid">
+        <div class="live-grid" id="live-clips">
           <figure class="clip feat gear-wet">
             <video data-loop="media/live/live_01_loop.mp4" data-full="media/live/live_01_full.mp4" poster="media/live/live_01_poster.jpg" muted playsinline loop preload="none" aria-label="Live clip 1"></video>
             <button class="tap" aria-pressed="false" data-hover><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="w" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg><span>Tap for sound</span></button>
@@ -3418,5 +3531,225 @@ document.querySelectorAll('a[data-u][data-d]').forEach(a => {
 })();
 </script>
 <!-- FREE GUIDE SHEET END -->
+<!-- HERO BUTTONS SHEETS START -->
+<div class="hs" id="hs-live" data-key="live" data-label="Book Drip live" style="--c:232,36,58" hidden role="dialog" aria-modal="true" aria-labelledby="hs-live-t">
+  <div class="hs-back" data-hs-close></div>
+  <div class="hs-panel " tabindex="-1">
+    <button class="hs-x" type="button" data-hs-close aria-label="Close">×</button>
+    <div class="hs-media"><video data-src="/media/live/live_03_loop.mp4" poster="/media/live/live_03_poster.jpg" muted playsinline loop preload="none" aria-label="Drip performing live"></video><ul class="hs-tags"><li>Best Emerging DJ, Nationwide Awards</li><li>Megastage festivals</li></ul></div>
+    <div>
+      <p class="hs-k">Live shows</p>
+      <h2 id="hs-live-t">Book Drip live</h2>
+      <p class="hs-sub">Weddings, clubs, festivals and corporate nights: tell me about your event and I&#x27;ll come back with dates and a plan.</p>
+      
+      <form novalidate>
+        <fieldset><legend>Event</legend><div class="hs-chips"><label class="hs-chip"><input type="radio" name="event" value="Wedding"><span>Wedding</span></label><label class="hs-chip"><input type="radio" name="event" value="Club"><span>Club</span></label><label class="hs-chip"><input type="radio" name="event" value="Festival"><span>Festival</span></label><label class="hs-chip"><input type="radio" name="event" value="Corporate"><span>Corporate</span></label><label class="hs-chip"><input type="radio" name="event" value="College fest"><span>College fest</span></label></div></fieldset><div class="hs-two"><label>City<input name="city" type="text" maxlength="120"></label><label>Date<input name="date" type="date" maxlength="120"></label></div>
+        <label>Your name<input name="name" autocomplete="name" required maxlength="120"></label>
+        <label>Phone (WhatsApp)
+          <span class="hs-phone">
+            <select name="cc" aria-label="Country code">
+              <option value="+91" selected>IN +91</option><option value="+1">US +1</option><option value="+44">UK +44</option>
+              <option value="+971">AE +971</option><option value="+61">AU +61</option><option value="+65">SG +65</option>
+              <option value="+49">DE +49</option><option value="+33">FR +33</option><option value="+977">NP +977</option><option value="+94">LK +94</option>
+            </select>
+            <input name="phone" type="tel" inputmode="tel" autocomplete="tel-national" required placeholder="98765 43210" maxlength="18" aria-label="Phone number">
+          </span>
+        </label>
+        <label>Email (optional)<input name="email" type="email" autocomplete="email" maxlength="160" placeholder="you@example.com"></label>
+        <label class="hs-trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+        <button class="hs-go" type="submit">Send booking request</button>
+        <p class="hs-msg" role="status" aria-live="polite"></p>
+        <a class="hs-link" href="/#live-clips" data-hs-close>See all live clips →</a>
+      </form>
+      <div class="hs-done" hidden>
+        <p class="hs-sub" style="color:#f2f2f5;margin:0" data-hs-thanks>Thank you!</p>
+        <p class="hs-sub" style="margin:0">I've got your details and I'll get back to you personally, usually within a day.</p>
+        <a class="hs-go hs-ghost" href="#" data-hs-mail>Or email me now</a>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="hs" id="hs-film" data-key="film" data-label="Make an AI film" style="--c:184,125,255" hidden role="dialog" aria-modal="true" aria-labelledby="hs-film-t">
+  <div class="hs-back" data-hs-close></div>
+  <div class="hs-panel " tabindex="-1">
+    <button class="hs-x" type="button" data-hs-close aria-label="Close">×</button>
+    <div class="hs-media"><video data-src="/media/hero/showreel_loop.mp4" poster="/media/hero/showreel_poster.jpg" muted playsinline loop preload="none" aria-label="Showreel: Prada, Berluti, Cyclonex, TOO YUMM"></video><ul class="hs-tags"><li>Spec work for luxury brands</li><li>Writer and director</li></ul></div>
+    <div>
+      <p class="hs-k">AI films</p>
+      <h2 id="hs-film-t">Make an AI film</h2>
+      <p class="hs-sub">Brand ads, product videos, music videos and trailers, written and directed by me with AI.</p>
+      
+      <form novalidate>
+        <fieldset><legend>Film type</legend><div class="hs-chips"><label class="hs-chip"><input type="radio" name="type" value="Brand ad"><span>Brand ad</span></label><label class="hs-chip"><input type="radio" name="type" value="Product / UGC video"><span>Product / UGC video</span></label><label class="hs-chip"><input type="radio" name="type" value="Music video"><span>Music video</span></label><label class="hs-chip"><input type="radio" name="type" value="Trailer"><span>Trailer</span></label><label class="hs-chip"><input type="radio" name="type" value="Real-estate visualisation"><span>Real-estate visualisation</span></label></div></fieldset><div class="hs-two"><fieldset><legend>Length</legend><div class="hs-chips"><label class="hs-chip"><input type="radio" name="length" value="15 s"><span>15 s</span></label><label class="hs-chip"><input type="radio" name="length" value="30 s"><span>30 s</span></label><label class="hs-chip"><input type="radio" name="length" value="60 s+"><span>60 s+</span></label></div></fieldset><label>Deadline<input name="deadline" type="date" maxlength="120"></label></div>
+        <label>Your name<input name="name" autocomplete="name" required maxlength="120"></label>
+        <label>Phone (WhatsApp)
+          <span class="hs-phone">
+            <select name="cc" aria-label="Country code">
+              <option value="+91" selected>IN +91</option><option value="+1">US +1</option><option value="+44">UK +44</option>
+              <option value="+971">AE +971</option><option value="+61">AU +61</option><option value="+65">SG +65</option>
+              <option value="+49">DE +49</option><option value="+33">FR +33</option><option value="+977">NP +977</option><option value="+94">LK +94</option>
+            </select>
+            <input name="phone" type="tel" inputmode="tel" autocomplete="tel-national" required placeholder="98765 43210" maxlength="18" aria-label="Phone number">
+          </span>
+        </label>
+        <label>Email (optional)<input name="email" type="email" autocomplete="email" maxlength="160" placeholder="you@example.com"></label>
+        <label class="hs-trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+        <button class="hs-go" type="submit">Send film brief</button>
+        <p class="hs-msg" role="status" aria-live="polite"></p>
+        <a class="hs-link" href="/aiportfolio" data-hs-close>See the full AI portfolio →</a>
+      </form>
+      <div class="hs-done" hidden>
+        <p class="hs-sub" style="color:#f2f2f5;margin:0" data-hs-thanks>Thank you!</p>
+        <p class="hs-sub" style="margin:0">I've got your details and I'll get back to you personally, usually within a day.</p>
+        <a class="hs-go hs-ghost" href="#" data-hs-mail>Or email me now</a>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="hs" id="hs-agent" data-key="agent" data-label="Build an AI agent" style="--c:64,224,196" hidden role="dialog" aria-modal="true" aria-labelledby="hs-agent-t">
+  <div class="hs-back" data-hs-close></div>
+  <div class="hs-panel " tabindex="-1">
+    <button class="hs-x" type="button" data-hs-close aria-label="Close">×</button>
+    <div class="hs-media"><div class="hs-pipe" role="img" aria-label="Hint Me Up pipeline: idea, script, voice, render, post"><div class="hs-node" style="--i:0"><b aria-hidden="true">💡</b><span>Idea<small>a riddle is picked</small></span></div><div class="hs-node" style="--i:1"><b aria-hidden="true">✍️</b><span>Script<small>AI writes it</small></span></div><div class="hs-node" style="--i:2"><b aria-hidden="true">🎙️</b><span>Voice<small>AI voices it</small></span></div><div class="hs-node" style="--i:3"><b aria-hidden="true">🎬</b><span>Render<small>the reel is built</small></span></div><div class="hs-node" style="--i:4"><b aria-hidden="true">📲</b><span>Post<small>goes live daily</small></span></div></div><ul class="hs-tags"><li>Built in n8n</li><li>Hint Me Up posts reels daily, hands-free</li></ul></div>
+    <div>
+      <p class="hs-k">AI agents</p>
+      <h2 id="hs-agent-t">Build an AI agent</h2>
+      <p class="hs-sub">Automations that answer, book, post and follow up for you, built in n8n and tested before they go live.</p>
+      
+      <form novalidate>
+        <fieldset><legend>What to automate (pick any)</legend><div class="hs-chips"><label class="hs-chip"><input type="checkbox" name="automate" value="AI calling agent"><span>AI calling agent</span></label><label class="hs-chip"><input type="checkbox" name="automate" value="WhatsApp customer replies"><span>WhatsApp customer replies</span></label><label class="hs-chip"><input type="checkbox" name="automate" value="Bookings and reminders"><span>Bookings and reminders</span></label><label class="hs-chip"><input type="checkbox" name="automate" value="Content and social media"><span>Content and social media</span></label><label class="hs-chip"><input type="checkbox" name="automate" value="Lead follow-up"><span>Lead follow-up</span></label><label class="hs-chip"><input type="checkbox" name="automate" value="Website chat assistant"><span>Website chat assistant</span></label><label class="hs-chip"><input type="checkbox" name="automate" value="Reports and admin"><span>Reports and admin</span></label><label class="hs-chip"><input type="checkbox" name="automate" value="Something else"><span>Something else</span></label></div></fieldset><label>Your business<input name="business" type="text" maxlength="120"></label>
+        <label>Your name<input name="name" autocomplete="name" required maxlength="120"></label>
+        <label>Phone (WhatsApp)
+          <span class="hs-phone">
+            <select name="cc" aria-label="Country code">
+              <option value="+91" selected>IN +91</option><option value="+1">US +1</option><option value="+44">UK +44</option>
+              <option value="+971">AE +971</option><option value="+61">AU +61</option><option value="+65">SG +65</option>
+              <option value="+49">DE +49</option><option value="+33">FR +33</option><option value="+977">NP +977</option><option value="+94">LK +94</option>
+            </select>
+            <input name="phone" type="tel" inputmode="tel" autocomplete="tel-national" required placeholder="98765 43210" maxlength="18" aria-label="Phone number">
+          </span>
+        </label>
+        <label>Email (optional)<input name="email" type="email" autocomplete="email" maxlength="160" placeholder="you@example.com"></label>
+        <label class="hs-trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+        <button class="hs-go" type="submit">Send agent brief</button>
+        <p class="hs-msg" role="status" aria-live="polite"></p>
+        <a class="hs-link" href="/aiportfolio#s18" data-hs-close>See my agents →</a>
+      </form>
+      <div class="hs-done" hidden>
+        <p class="hs-sub" style="color:#f2f2f5;margin:0" data-hs-thanks>Thank you!</p>
+        <p class="hs-sub" style="margin:0">I've got your details and I'll get back to you personally, usually within a day.</p>
+        <a class="hs-go hs-ghost" href="#" data-hs-mail>Or email me now</a>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="hs" id="hs-hello" data-key="hello" data-label="Say hello" style="--c:80,160,255" hidden role="dialog" aria-modal="true" aria-labelledby="hs-hello-t">
+  <div class="hs-back" data-hs-close></div>
+  <div class="hs-panel solo" tabindex="-1">
+    <button class="hs-x" type="button" data-hs-close aria-label="Close">×</button>
+    
+    <div>
+      <p class="hs-k">Say hello</p>
+      <h2 id="hs-hello-t">Say hello</h2>
+      <p class="hs-sub">Fan, press, fellow artist or old shipmate, I read every message myself.</p>
+      <div class="soc-row"><a class="soc" style="--n:0;--bc:#E4405F" href="https://www.instagram.com/drip_prateekvats/" target="_blank" rel="noopener" aria-label="Instagram" title="Instagram"><svg viewBox="0 0 16 16" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path d="M8 0C5.829 0 5.556.01 4.703.048 3.85.088 3.269.222 2.76.42a3.9 3.9 0 0 0-1.417.923A3.9 3.9 0 0 0 .42 2.76C.222 3.268.087 3.85.048 4.7.01 5.555 0 5.827 0 8.001c0 2.172.01 2.444.048 3.297.04.852.174 1.433.372 1.942.205.526.478.972.923 1.417.444.445.89.719 1.416.923.51.198 1.09.333 1.942.372C5.555 15.99 5.827 16 8 16s2.444-.01 3.298-.048c.851-.04 1.434-.174 1.943-.372a3.9 3.9 0 0 0 1.416-.923c.445-.445.718-.891.923-1.417.197-.509.332-1.09.372-1.942C15.99 10.445 16 10.173 16 8s-.01-2.445-.048-3.299c-.04-.851-.175-1.433-.372-1.941a3.9 3.9 0 0 0-.923-1.417A3.9 3.9 0 0 0 13.24.42c-.51-.198-1.092-.333-1.943-.372C10.443.01 10.172 0 7.998 0zm-.717 1.442h.718c2.136 0 2.389.007 3.232.046.78.035 1.204.166 1.486.275.373.145.64.319.92.599s.453.546.598.92c.11.281.24.705.275 1.485.039.843.047 1.096.047 3.231s-.008 2.389-.047 3.232c-.035.78-.166 1.203-.275 1.485a2.5 2.5 0 0 1-.599.919c-.28.28-.546.453-.92.598-.28.11-.704.24-1.485.276-.843.038-1.096.047-3.232.047s-2.39-.009-3.233-.047c-.78-.036-1.203-.166-1.485-.276a2.5 2.5 0 0 1-.92-.598 2.5 2.5 0 0 1-.6-.92c-.109-.281-.24-.705-.275-1.485-.038-.843-.046-1.096-.046-3.233s.008-2.388.046-3.231c.036-.78.166-1.204.276-1.486.145-.373.319-.64.599-.92s.546-.453.92-.598c.282-.11.705-.24 1.485-.276.738-.034 1.024-.044 2.515-.045zm4.988 1.328a.96.96 0 1 0 0 1.92.96.96 0 0 0 0-1.92m-4.27 1.122a4.109 4.109 0 1 0 0 8.217 4.109 4.109 0 0 0 0-8.217m0 1.441a2.667 2.667 0 1 1 0 5.334 2.667 2.667 0 0 1 0-5.334"/></svg></a><a class="soc" style="--n:1;--bc:#FF0000" href="https://www.youtube.com/@prateekvatsDRIP" target="_blank" rel="noopener" aria-label="YouTube" title="YouTube"><svg viewBox="0 0 16 16" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path d="M8.051 1.999h.089c.822.003 4.987.033 6.11.335a2.01 2.01 0 0 1 1.415 1.42c.101.38.172.883.22 1.402l.01.104.022.26.008.104c.065.914.073 1.77.074 1.957v.075c-.001.194-.01 1.108-.082 2.06l-.008.105-.009.104c-.05.572-.124 1.14-.235 1.558a2.01 2.01 0 0 1-1.415 1.42c-1.16.312-5.569.334-6.18.335h-.142c-.309 0-1.587-.006-2.927-.052l-.17-.006-.087-.004-.171-.007-.171-.007c-1.11-.049-2.167-.128-2.654-.26a2.01 2.01 0 0 1-1.415-1.419c-.111-.417-.185-.986-.235-1.558L.09 9.82l-.008-.104A31 31 0 0 1 0 7.68v-.123c.002-.215.01-.958.064-1.778l.007-.103.003-.052.008-.104.022-.26.01-.104c.048-.519.119-1.023.22-1.402a2.01 2.01 0 0 1 1.415-1.42c.487-.13 1.544-.21 2.654-.26l.17-.007.172-.006.086-.003.171-.007A100 100 0 0 1 7.858 2zM6.4 5.209v4.818l4.157-2.408z"/></svg></a><a class="soc" style="--n:2;--bc:#1DB954" href="https://open.spotify.com/artist/0uiXZi8bO1HzF2EoU5wNC1" target="_blank" rel="noopener" aria-label="Spotify" title="Spotify"><svg viewBox="0 0 16 16" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path d="M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0m3.669 11.538a.5.5 0 0 1-.686.165c-1.879-1.147-4.243-1.407-7.028-.77a.499.499 0 0 1-.222-.973c3.048-.696 5.662-.397 7.77.892a.5.5 0 0 1 .166.686m.979-2.178a.624.624 0 0 1-.858.205c-2.15-1.321-5.428-1.704-7.972-.932a.625.625 0 0 1-.362-1.194c2.905-.881 6.517-.454 8.986 1.063a.624.624 0 0 1 .206.858m.084-2.268C10.154 5.56 5.9 5.419 3.438 6.166a.748.748 0 1 1-.434-1.432c2.825-.857 7.523-.692 10.492 1.07a.747.747 0 1 1-.764 1.288"/></svg></a><a class="soc" style="--n:3;--bc:#FA243C" href="https://music.apple.com/us/artist/prateek-vats/1644705789" target="_blank" rel="noopener" aria-label="Apple Music" title="Apple Music"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path d="M23.994 6.124a9.23 9.23 0 00-.24-2.19c-.317-1.31-1.062-2.31-2.18-3.043a5.022 5.022 0 00-1.877-.726 10.496 10.496 0 00-1.564-.15c-.04-.003-.083-.01-.124-.013H5.986c-.152.01-.303.017-.455.026-.747.043-1.49.123-2.193.4-1.336.53-2.3 1.452-2.865 2.78-.192.448-.292.925-.363 1.408-.056.392-.088.785-.1 1.18 0 .032-.007.062-.01.093v12.223c.01.14.017.283.027.424.05.815.154 1.624.497 2.373.65 1.42 1.738 2.353 3.234 2.801.42.127.856.187 1.293.228.555.053 1.11.06 1.667.06h11.03a12.5 12.5 0 001.57-.1c.822-.106 1.596-.35 2.295-.81a5.046 5.046 0 001.88-2.207c.186-.42.293-.87.37-1.324.113-.675.138-1.358.137-2.04-.002-3.8 0-7.595-.003-11.393zm-6.423 3.99v5.712c0 .417-.058.827-.244 1.206-.29.59-.76.962-1.388 1.14-.35.1-.706.157-1.07.173-.95.045-1.773-.6-1.943-1.536a1.88 1.88 0 011.038-2.022c.323-.16.67-.25 1.018-.324.378-.082.758-.153 1.134-.24.274-.063.457-.23.51-.516a.904.904 0 00.02-.193c0-1.815 0-3.63-.002-5.443a.725.725 0 00-.026-.185c-.04-.15-.15-.243-.304-.234-.16.01-.318.035-.475.066-.76.15-1.52.303-2.28.456l-2.325.47-1.374.278c-.016.003-.032.01-.048.013-.277.077-.377.203-.39.49-.002.042 0 .086 0 .13-.002 2.602 0 5.204-.003 7.805 0 .42-.047.836-.215 1.227-.278.64-.77 1.04-1.434 1.233-.35.1-.71.16-1.075.172-.96.036-1.755-.6-1.92-1.544-.14-.812.23-1.685 1.154-2.075.357-.15.73-.232 1.108-.31.287-.06.575-.116.86-.177.383-.083.583-.323.6-.714v-.15c0-2.96 0-5.922.002-8.882 0-.123.013-.25.042-.37.07-.285.273-.448.546-.518.255-.066.515-.112.774-.165.733-.15 1.466-.296 2.2-.444l2.27-.46c.67-.134 1.34-.27 2.01-.403.22-.043.442-.088.663-.106.31-.025.523.17.554.482.008.073.012.148.012.223.002 1.91.002 3.822 0 5.732z"/></svg></a><a class="soc" style="--n:4;--bc:#1877F2" href="https://www.facebook.com/dripthesoundofthedrop/" target="_blank" rel="noopener" aria-label="Facebook" title="Facebook"><svg viewBox="0 0 16 16" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path d="M16 8.049c0-4.446-3.582-8.05-8-8.05C3.58 0-.002 3.603-.002 8.05c0 4.017 2.926 7.347 6.75 7.951v-5.625h-2.03V8.05H6.75V6.275c0-2.017 1.195-3.131 3.022-3.131.876 0 1.791.157 1.791.157v1.98h-1.009c-.993 0-1.303.621-1.303 1.258v1.51h2.218l-.354 2.326H9.25V16c3.824-.604 6.75-3.934 6.75-7.951"/></svg></a><a class="soc" style="--n:5;--bc:#0A66C2" href="https://www.linkedin.com/in/prateek-vats-632ba3152/" target="_blank" rel="noopener" aria-label="LinkedIn" title="LinkedIn"><svg viewBox="0 0 16 16" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path d="M0 1.146C0 .513.526 0 1.175 0h13.65C15.474 0 16 .513 16 1.146v13.708c0 .633-.526 1.146-1.175 1.146H1.175C.526 16 0 15.487 0 14.854zm4.943 12.248V6.169H2.542v7.225zm-1.2-8.212c.837 0 1.358-.554 1.358-1.248-.015-.709-.52-1.248-1.342-1.248S2.4 3.226 2.4 3.934c0 .694.521 1.248 1.327 1.248zm4.908 8.212V9.359c0-.216.016-.432.08-.586.173-.431.568-.878 1.232-.878.869 0 1.216.662 1.216 1.634v3.865h2.401V9.25c0-2.22-1.184-3.252-2.764-3.252-1.274 0-1.845.7-2.165 1.193v.025h-.016l.016-.025V6.169h-2.4c.03.678 0 7.225 0 7.225z"/></svg></a><a class="soc more-mail" style="--n:6;--bc:#FFFFFF" href="#" data-mu="info" data-md="soundofdrip.com" aria-label="Email" title="Email"><svg viewBox="0 0 16 16" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path d="M.05 3.555A2 2 0 0 1 2 2h12a2 2 0 0 1 1.95 1.555L8 8.414zM0 4.697v7.104l5.803-3.558zM6.761 8.83l-6.57 4.027A2 2 0 0 0 2 14h12a2 2 0 0 0 1.808-1.144l-6.57-4.027L8 9.586zm3.436-.586L16 11.801V4.697z"/></svg></a></div>
+      <form novalidate>
+        <fieldset><legend>I&#x27;m a</legend><div class="hs-chips"><label class="hs-chip"><input type="radio" name="who" value="Fan"><span>Fan</span></label><label class="hs-chip"><input type="radio" name="who" value="Press / media"><span>Press / media</span></label><label class="hs-chip"><input type="radio" name="who" value="Artist / collaborator"><span>Artist / collaborator</span></label><label class="hs-chip"><input type="radio" name="who" value="Brand"><span>Brand</span></label><label class="hs-chip"><input type="radio" name="who" value="Just saying hi"><span>Just saying hi</span></label></div></fieldset><label>Your message<textarea name="message" maxlength="500" required></textarea></label>
+        <label>Your name<input name="name" autocomplete="name" required maxlength="120"></label>
+        <label>Phone (WhatsApp)
+          <span class="hs-phone">
+            <select name="cc" aria-label="Country code">
+              <option value="+91" selected>IN +91</option><option value="+1">US +1</option><option value="+44">UK +44</option>
+              <option value="+971">AE +971</option><option value="+61">AU +61</option><option value="+65">SG +65</option>
+              <option value="+49">DE +49</option><option value="+33">FR +33</option><option value="+977">NP +977</option><option value="+94">LK +94</option>
+            </select>
+            <input name="phone" type="tel" inputmode="tel" autocomplete="tel-national" required placeholder="98765 43210" maxlength="18" aria-label="Phone number">
+          </span>
+        </label>
+        <label>Email (optional)<input name="email" type="email" autocomplete="email" maxlength="160" placeholder="you@example.com"></label>
+        <label class="hs-trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+        <button class="hs-go" type="submit">Send message</button>
+        <p class="hs-msg" role="status" aria-live="polite"></p>
+        
+      </form>
+      <div class="hs-done" hidden>
+        <p class="hs-sub" style="color:#f2f2f5;margin:0" data-hs-thanks>Thank you!</p>
+        <p class="hs-sub" style="margin:0">I've got your details and I'll get back to you personally, usually within a day.</p>
+        <a class="hs-go hs-ghost" href="#" data-hs-mail>Or email me now</a>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+/* HERO BUTTONS: open/close a sheet, play its clip, check the form, send the details to n8n, then say thanks. */
+(() => {
+  const WEBHOOK = 'https://soundofdrip.app.n8n.cloud/webhook/site-lead', WHATSAPP = '';
+  let openSheet = null, lastFocus = null;
+
+  const open = (key) => {
+    const s = document.getElementById('hs-' + key); if (!s) return;
+    lastFocus = document.activeElement; s.hidden = false; openSheet = s;
+    document.documentElement.style.overflow = 'hidden';            // stop the page scrolling behind the sheet
+    const v = s.querySelector('video[data-src]');                    // load the clip only when the sheet opens
+    if (v) { if (!v.src) v.src = v.dataset.src; v.play().catch(() => {}); }
+    setTimeout(() => s.querySelector('.hs-panel').focus({ preventScroll: true }), 50);   // focus the panel (no ring), so Tab starts inside it
+  };
+  const close = () => {
+    if (!openSheet) return;
+    const v = openSheet.querySelector('video'); if (v) v.pause();
+    openSheet.hidden = true; openSheet = null; document.documentElement.style.overflow = '';
+    if (lastFocus) lastFocus.focus();
+  };
+  document.querySelectorAll('[data-hb]').forEach(b => b.addEventListener('click', () => open(b.dataset.hb)));
+  document.querySelectorAll('.hs [data-hs-close]').forEach(b => b.addEventListener('click', close));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && openSheet) close(); });
+  // The email icon in Say hello: join the address only at the tap, like the menu and footer do
+  document.querySelectorAll('.hs .more-mail').forEach(mail => {
+    const arm = () => { mail.href = 'mailto:' + mail.dataset.mu + '@' + mail.dataset.md; setTimeout(() => mail.href = '#', 4000); };
+    ['pointerdown', 'focus', 'click'].forEach(t => mail.addEventListener(t, arm));
+  });
+
+  // Turns the sheet's answers into one readable line, e.g. "Event: Wedding · City: Pune · Date: 2027-02-14"
+  const details = (form) => [...form.querySelectorAll('fieldset, label:not(.hs-trap)')].map(el => {
+    const inputs = [...el.querySelectorAll('input, textarea')].filter(i => !['name', 'phone', 'email', 'website'].includes(i.name));
+    if (!inputs.length) return '';
+    const vals = inputs.filter(i => (i.type !== 'radio' && i.type !== 'checkbox') || i.checked).map(i => i.value.trim()).filter(Boolean);
+    const label = (el.querySelector('legend') || el).firstChild.textContent.replace(' (pick any)', '').trim();
+    return vals.length ? label + ': ' + vals.join(', ') : '';
+  }).filter(Boolean).join(' · ');
+
+  document.querySelectorAll('.hs form').forEach(form => form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const s = form.closest('.hs'), msg = form.querySelector('.hs-msg');
+    const name = form.name.value.trim(), email = form.email.value.trim(), num = form.phone.value.replace(/[^0-9]/g, '');
+    // Checks before sending: a name, 6 to 14 phone digits, and an email only if one was typed
+    if (!name) { msg.textContent = 'Please enter your name.'; form.name.focus(); return; }
+    if (num.length < 6 || num.length > 14) { msg.textContent = 'Please enter your phone number.'; form.phone.focus(); return; }
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { msg.textContent = 'Please check your email.'; form.email.focus(); return; }
+    const ta = form.querySelector('textarea'); if (ta && !ta.value.trim()) { msg.textContent = 'Please write a message.'; ta.focus(); return; }
+    msg.textContent = ''; const go = form.querySelector('.hs-go'), goText = go.textContent; go.disabled = true; go.textContent = 'Sending…';
+
+    const info = details(form), phone = form.cc.value + ' ' + num;
+    // Sent as a plain form post (no preflight), which n8n reads as body.name, body.button, body.details, …
+    const data = new URLSearchParams({ name, email, phone, button: s.dataset.label, details: info,
+      page: location.pathname === '/' ? 'Home' : location.pathname, website: form.website.value });
+    try {
+      const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 12000);
+      await fetch(WEBHOOK, { method: 'POST', body: data, signal: ctrl.signal });
+      clearTimeout(t);
+    } catch (err) { /* network trouble: the email button below still reaches Drip */ }
+    go.disabled = false; go.textContent = goText;
+
+    // Done screen: thank them, and offer a pre-written message (WhatsApp once the number exists, email until then)
+    const done = s.querySelector('.hs-done'), mail = done.querySelector('[data-hs-mail]');
+    done.querySelector('[data-hs-thanks]').textContent = 'Thank you, ' + name.split(' ')[0] + '!';
+    const text = 'Hi Drip, ' + s.dataset.label + ' request from ' + name + ' (' + phone + ').' + (info ? '\n' + info.split(' · ').join('\n') : '');
+    if (WHATSAPP) { mail.textContent = 'Or message me on WhatsApp'; mail.href = 'https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent(text); mail.target = '_blank'; }
+    else mail.href = 'mailto:' + 'info' + '@' + 'soundofdrip.com' + '?subject=' + encodeURIComponent(s.dataset.label + ': ' + name) + '&body=' + encodeURIComponent(text);   // address built here so bots can't scrape it
+    form.hidden = true; done.hidden = false; mail.focus();
+  }));
+})();
+</script>
+<!-- HERO BUTTONS SHEETS END -->
 </body>
 </html>
