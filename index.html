@@ -656,6 +656,25 @@
   @media (max-width: 640px) { .clip:not(.feat) .tap { padding: 6px 9px; font-size: 0.6rem; gap: 5px; } .clip:not(.feat) .tap svg { width: 12px; height: 12px; } }
   .live-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
 
+  /* HOME STORY CARD (17 Dec) */
+  .clip.feat.story { aspect-ratio: 9 / 16; grid-column: auto; }   /* vertical, unlike the wide featured live clip */
+  .clip.feat.story .tap { left: 50%; right: auto; bottom: 6%; transform: translateX(-50%); }
+  .story-b {                                     /* the card: video column + words column */
+    display: grid; grid-template-columns: minmax(0, 300px) 1fr; gap: clamp(16px, 4vw, 48px); align-items: center;
+    margin-top: 5vh; padding: clamp(12px, 2vw, 20px);
+    border: 1px solid var(--line); border-radius: 22px; background: rgba(8, 13, 20, 0.55);
+  }
+  .story-b .sb-k { font-size: 0.72rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--accent); }
+  .story-b h3 { font-size: clamp(1.4rem, 3.2vw, 2.8rem); line-height: 1.02; margin: 10px 0 12px; text-transform: uppercase; }
+  .story-b p { color: var(--muted); max-width: 34ch; }
+  .story-b .sb-btn { display: inline-block; margin-top: 18px; padding: 10px 18px; border-radius: 999px; border: 1px solid var(--line); }
+  @media (max-width: 640px) {                    /* phones: narrower video, no extra line, smaller sound pill */
+    .story-b { grid-template-columns: 42% 1fr; gap: 14px; }
+    .story-b p { display: none; }
+    .story-b .sb-btn { padding: 8px 12px; font-size: 0.8rem; }
+    .clip.feat.story .tap { padding: 5px 8px; font-size: 0.55rem; gap: 4px; bottom: 4%; }
+    .clip.feat.story .tap svg { width: 11px; height: 11px; }
+  }
   /* ---------- 8d. GALLERY STRIP on the homepage (six highlights, oldest first) ---------- */
   .tl { list-style: none; margin: 6vh 0 5vh; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; counter-reset: shot; }
   @media (max-width: 640px) { .tl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
@@ -1167,6 +1186,13 @@
       <p class="kicker">Chapter 02</p>
       <h2 data-split>AI Portfolio</h2>
       <p class="lead rise" style="--d:250ms">I direct films, ads and automations with AI, from a superhero trailer to brand spec ads to content pipelines that publish themselves. I'm happiest where story meets systems.</p>
+      <!-- MY STORY: Drip's video (same files as slide 3 of the AI page) -->
+      <div class="story-b rise">
+        <figure class="clip feat story"><video data-loop="media/navy_to_ai_loop.mp4" data-full="media/navy_to_ai.mp4" poster="media/navy_to_ai_poster.jpg" muted playsinline loop preload="none" aria-label="From Merchant Navy to AI Creative Technologist"></video><button class="tap" aria-pressed="false" data-hover><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="w" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg><span>Tap for sound</span></button></figure>
+        <div><p class="sb-k">My story · 1:33</p><h3>From Merchant Navy to AI Creative Technologist</h3>
+        <p>How a life at sea led to music, AI films and the agents I build today.</p>
+        <a class="sb-btn" href="/aiportfolio#s3" data-hover>See the full portfolio →</a></div>
+      </div>
       <div class="cards six">
         <!-- Card order chosen by Drip (20 Nov): Company OS, Yours Stoically, Hint Me Up, WhatsApp agent, SIP ad, Cyclonex -->
         <!-- CARD 01: Company OS. Opens slide 17 with the Company OS tab picked. -->
