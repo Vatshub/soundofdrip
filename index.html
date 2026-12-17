@@ -3683,7 +3683,7 @@ document.querySelectorAll('a[data-u][data-d]').forEach(a => {
 <script>
 /* HERO BUTTONS: open/close a sheet, play its clip, check the form, send the details to n8n, then say thanks. */
 (() => {
-  const WEBHOOK = 'https://soundofdrip.app.n8n.cloud/webhook/site-lead', WHATSAPP = '';
+  const WEBHOOK = 'https://soundofdrip.app.n8n.cloud/webhook/site-lead', WHATSAPP = '919667753855';
   let openSheet = null, lastFocus = null;
 
   const open = (key) => {
@@ -3709,8 +3709,9 @@ document.querySelectorAll('a[data-u][data-d]').forEach(a => {
     ['pointerdown', 'focus', 'click'].forEach(t => mail.addEventListener(t, arm));
   });
 
+  // Chip labels are skipped: their fieldset already reports the chosen ones.
   // Turns the sheet's answers into one readable line, e.g. "Event: Wedding · City: Pune · Date: 2027-02-14"
-  const details = (form) => [...form.querySelectorAll('fieldset, label:not(.hs-trap)')].map(el => {
+  const details = (form) => [...form.querySelectorAll('fieldset, label:not(.hs-trap):not(.hs-chip)')].map(el => {
     const inputs = [...el.querySelectorAll('input, textarea')].filter(i => !['name', 'phone', 'email', 'website'].includes(i.name));
     if (!inputs.length) return '';
     const vals = inputs.filter(i => (i.type !== 'radio' && i.type !== 'checkbox') || i.checked).map(i => i.value.trim()).filter(Boolean);
