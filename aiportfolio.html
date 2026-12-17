@@ -504,6 +504,53 @@
   })();
 </script>
 <!-- CLEAN URLS END -->
+<!-- FREE GUIDE CSS START -->
+<style>
+  /* FREE GUIDE button: same pill as "See the full portfolio", filled in the chapter colour so it stands out */
+  .story-b .sb-guide { margin-left: 8px; background: var(--accent); color: #04060a; border-color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; letter-spacing: 0.04em; }
+  .story-b .sb-guide:hover { box-shadow: 0 0 30px color-mix(in srgb, var(--accent) 50%, transparent); }
+  @media (max-width: 640px) { .story-b .sb-guide { margin-left: 0; margin-top: 8px; } }
+
+  /* The sheet: hidden until opened. Phones: slides up from the bottom. Laptops: a centred panel. */
+  .gd[hidden] { display: none; }
+  .gd { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; }
+  .gd-back { position: absolute; inset: 0; background: rgba(4, 6, 10, 0.72); backdrop-filter: blur(6px); }
+  .gd-panel { position: relative; width: min(760px, calc(100% - 32px)); max-height: calc(100svh - 32px); overflow: auto;
+    background: #0b0d13; color: #f2f2f5; border: 1px solid rgba(255,255,255,0.1); border-radius: 22px;
+    display: grid; grid-template-columns: 230px 1fr; gap: 28px; padding: 28px; animation: gd-in .35s ease both; }
+  @keyframes gd-in { from { opacity: 0; transform: translateY(24px); } }
+  @media (prefers-reduced-motion: reduce) { .gd-panel { animation: none; } }
+  .gd-cover { width: 100%; border-radius: 12px; box-shadow: 0 18px 40px rgba(0,0,0,.55); }
+  .gd-k { font-size: .72rem; letter-spacing: .26em; text-transform: uppercase; color: #ff8f9b; font-weight: 600; }
+  .gd h2 { margin: 8px 0 6px; font-size: clamp(1.5rem, 3vw, 2rem); line-height: 1.1; }
+  .gd-sub { margin: 0 0 18px; color: #a7a9b4; font-size: .95rem; line-height: 1.5; }
+  .gd form { display: flex; flex-direction: column; gap: 12px; }
+  .gd label { font-size: .8rem; color: #c9cbd4; display: flex; flex-direction: column; gap: 6px; }
+  .gd input, .gd select { font: inherit; font-size: 1rem; color: #f2f2f5; background: #12141b; border: 1px solid #2a2d38; border-radius: 12px; padding: 12px 14px; min-height: 46px; box-sizing: border-box; width: 100%; }
+  .gd input:focus, .gd select:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+  .gd-phone { display: grid; grid-template-columns: 112px 1fr; gap: 8px; }
+  .gd-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }   /* the bot trap: people never see it */
+  .gd-go { margin-top: 4px; min-height: 50px; border: 0; border-radius: 999px; background: var(--accent); color: #04060a; font: inherit; font-weight: 700; font-size: 1rem; cursor: pointer; }
+  .gd-go[disabled] { opacity: .6; cursor: wait; }
+  .gd-note { font-size: .75rem; color: #8d909c; line-height: 1.5; margin: 2px 0 0; }
+  .gd-msg { font-size: .85rem; min-height: 1.2em; color: #ff8f9b; margin: 0; }
+  .gd-done[hidden], .gd form[hidden] { display: none; }   /* hidden must win over the display rules above */
+  .gd-done .gd-go { display: inline-flex; align-items: center; justify-content: center; padding: 0 26px; text-decoration: none; }
+  .gd-x { position: absolute; top: 12px; right: 12px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(255,255,255,.06); color: #f2f2f5; font-size: 1.4rem; cursor: pointer; }
+  @media (max-width: 640px) {
+    .gd { align-items: flex-end; }
+    .gd-panel { width: 100%; max-height: 92svh; border-radius: 22px 22px 0 0; grid-template-columns: 1fr; gap: 16px; padding: 22px 18px 28px; animation-name: gd-up; }
+    @keyframes gd-up { from { transform: translateY(100%); } }
+    .gd-cover { display: none; }   /* phones: skip the cover, go straight to the form */
+  }
+</style>
+<style>
+  /* FREE GUIDE button on the My story slide: the page's pill button, filled red, under the subtitle */
+  .guide-cta { margin-top: 3vh; border: 0; background: var(--accent); color: #04060a; font: inherit; font-weight: 700; cursor: pointer; letter-spacing: 0.04em; }
+  .guide-cta:hover { background: var(--ink); }
+  @media (max-aspect-ratio: 1/1) { .guide-cta { margin-top: 1.6vh; padding: 12px 22px; font-size: 0.92rem; } }
+</style>
+<!-- FREE GUIDE CSS END -->
 </head>
 
 <body>
@@ -597,6 +644,7 @@
       <div class="col2 copy">
         <h2 class="title" data-split data-wet style="--ts:6.6vw;--tsm:10vw">From / Merchant Navy / to AI Creative / Technologist</h2>
         <p class="sub" data-wet>My story, in my own words</p>
+        <button class="cta guide-cta" type="button" data-guide-open data-hover>Free guide <span aria-hidden="true">↓</span></button>
       </div>
     </div>
   </section>
@@ -2508,5 +2556,83 @@ document.querySelectorAll('a[data-u][data-d]').forEach(a => {
 })();
 </script>
 <!-- MORE MENU END -->
+<!-- FREE GUIDE SHEET START -->
+<div class="gd" id="guideSheet" hidden role="dialog" aria-modal="true" aria-labelledby="gdTitle">
+  <div class="gd-back" data-guide-close></div>
+  <div class="gd-panel">
+    <button class="gd-x" type="button" data-guide-close aria-label="Close">×</button>
+    <img class="gd-cover" src="/media/guide/guide_cover.webp" alt="Cover of The AI Toolkit guide" width="420" height="593">
+    <div>
+      <p class="gd-k">Free guide</p>
+      <h2 id="gdTitle">The AI Toolkit</h2>
+      <p class="gd-sub">20+ AI tools for films, ads, visuals and automations, the C RAID IN prompt framework, and how to add skills and MCP connectors to Claude.</p>
+      <form id="guideForm" novalidate>
+        <label>Your name<input name="name" autocomplete="name" required maxlength="120"></label>
+        <label>Email<input name="email" type="email" autocomplete="email" required maxlength="160" placeholder="you@example.com"></label>
+        <label>Phone (WhatsApp)
+          <span class="gd-phone">
+            <select name="cc" aria-label="Country code">
+              <option value="+91" selected>IN +91</option><option value="+1">US +1</option><option value="+44">UK +44</option>
+              <option value="+971">AE +971</option><option value="+61">AU +61</option><option value="+65">SG +65</option>
+              <option value="+49">DE +49</option><option value="+33">FR +33</option><option value="+977">NP +977</option><option value="+94">LK +94</option>
+            </select>
+            <input name="phone" type="tel" inputmode="tel" autocomplete="tel-national" required placeholder="98765 43210" maxlength="18" aria-label="Phone number">
+          </span>
+        </label>
+        <label class="gd-trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+        <button class="gd-go" type="submit">Get the free guide</button>
+        <p class="gd-msg" id="guideMsg" role="status" aria-live="polite"></p>
+        <p class="gd-note">I'll use your details to send you the guide and the occasional update from Sound of Drip. No spam, and you can ask me to delete them any time at info@soundofdrip.com.</p>
+      </form>
+      <div class="gd-done" id="guideDone" hidden>
+        <p class="gd-sub" style="color:#f2f2f5">Thank you! Your guide is ready.</p>
+        <p class="gd-sub">A copy is on its way to your email too (check Promotions or Spam if you don't see it).</p>
+        <a class="gd-go" href="/media/guide/drip-ai-toolkit.pdf" target="_blank" rel="noopener" download="Drips_AI_Toolkit_Sound_of_Drip.pdf">Open your guide</a>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+/* FREE GUIDE: open/close the sheet, check the form, send the details to n8n, then show the download. */
+(() => {
+  const sheet = document.getElementById('guideSheet');
+  const form = document.getElementById('guideForm');
+  const msg = document.getElementById('guideMsg');
+  const done = document.getElementById('guideDone');
+  let lastFocus = null;
+
+  // Open: show the sheet, stop the page scrolling behind it, put the cursor in the first box
+  const open = () => { lastFocus = document.activeElement; sheet.hidden = false; document.documentElement.style.overflow = 'hidden'; setTimeout(() => form.name.focus(), 50); };
+  // Close: hide it, let the page scroll again, return focus to the button that opened it
+  const close = () => { sheet.hidden = true; document.documentElement.style.overflow = ''; if (lastFocus) lastFocus.focus(); };
+  document.querySelectorAll('[data-guide-open]').forEach(b => b.addEventListener('click', open));
+  sheet.querySelectorAll('[data-guide-close]').forEach(b => b.addEventListener('click', close));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !sheet.hidden) close(); });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = form.name.value.trim(), email = form.email.value.trim(), num = form.phone.value.replace(/[^0-9]/g, '');
+    // Simple checks before sending: a name, a real-looking email, and 6 to 14 digits of phone number
+    if (!name) { msg.textContent = 'Please enter your name.'; form.name.focus(); return; }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { msg.textContent = 'Please enter a valid email.'; form.email.focus(); return; }
+    if (num.length < 6 || num.length > 14) { msg.textContent = 'Please enter your phone number.'; form.phone.focus(); return; }
+    msg.textContent = ''; const go = form.querySelector('.gd-go'); go.disabled = true; go.textContent = 'Sending…';
+
+    // Sent as a plain form post (no extra "preflight" request), which n8n reads as body.name, body.email, …
+    const data = new URLSearchParams({ name, email, phone: form.cc.value + ' ' + num, button: 'FREE GUIDE',
+      details: '', page: location.pathname === '/' ? 'Home' : location.pathname, website: form.website.value });
+    try {
+      const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 12000);   // give up after 12 seconds
+      await fetch('https://soundofdrip.app.n8n.cloud/webhook/site-lead', { method: 'POST', body: data, signal: ctrl.signal });
+      clearTimeout(t);
+    } catch (err) { /* network trouble: still give the visitor their guide */ }
+    form.hidden = true; done.hidden = false; done.querySelector('a').focus();
+  });
+})();
+</script>
+<script>
+document.getElementById('guideSheet').addEventListener('keydown', e => e.stopPropagation());
+</script>
+<!-- FREE GUIDE SHEET END -->
 </body>
 </html>
