@@ -2488,5 +2488,39 @@ document.querySelectorAll('a[data-u][data-d]').forEach(a => {
 <!-- STATS START -->
 <script data-goatcounter="https://soundofdrip.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 <!-- STATS END -->
+<!-- AVATAR BUTTON START -->
+<style>
+  /* Floating avatar launcher, bottom right. z-index sits under the hero sheets (2000), so an open sheet covers it. */
+  .av-fab { position: fixed; right: clamp(14px, 2.2vw, 28px); bottom: clamp(14px, 2.2vw, 28px); z-index: 1500;
+    display: flex; align-items: center; gap: 10px; text-decoration: none; color: #f2f2f5; font-family: inherit; }
+  .av-fab-label { padding: 10px 16px; border-radius: 999px; background: rgba(11,13,19,.82); border: 1px solid rgba(80,160,255,.45);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); line-height: 1.2; box-shadow: 0 8px 30px rgba(0,0,0,.35);
+    transition: transform .25s, border-color .25s; }
+  .av-fab-label b { display: block; font-size: .9rem; font-weight: 600; }
+  .av-fab-label small { display: block; font-size: .72rem; color: #a7a9b4; }
+  .av-fab-face { position: relative; width: 60px; height: 60px; border-radius: 50%; flex: none;
+    background: #1a1d27 url(/media/avatar_face.webp) center/cover; border: 2px solid rgba(80,160,255,.8);
+    box-shadow: 0 8px 30px rgba(0,0,0,.45), 0 0 24px rgba(80,160,255,.35); transition: transform .25s; }
+  .av-fab-face::after { content: ""; position: absolute; right: 1px; bottom: 2px; width: 13px; height: 13px; border-radius: 50%;
+    background: #34d399; border: 2px solid #0b0d13; animation: av-pulse 1.8s infinite; }   /* green "live" dot */
+  @keyframes av-pulse { 0% { box-shadow: 0 0 0 0 rgba(52,211,153,.7); } 70% { box-shadow: 0 0 0 9px rgba(52,211,153,0); } 100% { box-shadow: 0 0 0 0 rgba(52,211,153,0); } }
+  .av-fab-ai { display: none; }
+  .av-fab:hover .av-fab-face, .av-fab:focus-visible .av-fab-face { transform: scale(1.07); }
+  .av-fab:hover .av-fab-label { border-color: rgba(80,160,255,.9); transform: translateX(-3px); }
+  .av-fab:focus-visible { outline: none; }
+  @media (max-width: 640px) {                                   /* phone: circle only, a little smaller */
+    .av-fab-label { display: none; }
+    .av-fab-face { width: 54px; height: 54px; }
+    .av-fab-ai { display: block; position: absolute; left: -4px; top: -4px; font-size: .62rem; font-weight: 700; letter-spacing: .04em;
+      background: #50a0ff; color: #04060a; border-radius: 999px; padding: 2px 6px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .av-fab-face::after { animation: none; } }
+  @media print { .av-fab { display: none; } }
+</style>
+<a class="av-fab" href="https://app.heygen.com/card/prateek-vats" target="_blank" rel="noopener" aria-label="Talk to my AI avatar (opens in a new tab)" data-hover>
+  <span class="av-fab-label"><b>Talk to my AI avatar</b><small>It answers out loud, right now</small></span>
+  <span class="av-fab-face"><span class="av-fab-ai" aria-hidden="true">AI</span></span>
+</a>
+<!-- AVATAR BUTTON END -->
 </body>
 </html>
