@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Avatar test · soundofdrip.com</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,200..800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  /* Plan: the page is a dark gallery wall in the site's own colours. The bubble is a piece of DJ hardware: brushed metal, a green screen, glowing pads. */
+  :root {
+    --bg: #04060a; --card: rgba(255,255,255,.03); --line: rgba(238,244,248,.14);
+    --ink: #f2f2f5; --muted: #a7a9b4; --blue: 80,160,255;
+    --font: "Bricolage Grotesque", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { font-family: var(--font); color: var(--ink); line-height: 1.5; -webkit-font-smoothing: antialiased;
+    background: radial-gradient(120% 80% at 50% 0%, #0c1622 0%, var(--bg) 60%) fixed, var(--bg); }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  a { color: inherit; }
+  :focus-visible { outline: 2px solid rgb(var(--blue)); outline-offset: 3px; border-radius: 6px; }
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ============ 1. THE TOP OF THE PAGE ============ -->
+<style>
+  .tp { max-width: 1240px; margin: 0 auto; padding: clamp(24px, 5vw, 52px) 20px 150px; display: flex; flex-direction: column; gap: 20px; }
+  .tp-k { font-size: .72rem; letter-spacing: .26em; text-transform: uppercase; color: rgb(var(--blue)); font-weight: 600; }
+  .tp h1 { font-size: clamp(1.8rem, 4.6vw, 2.6rem); line-height: 1.08; font-weight: 700; text-wrap: balance; }
+  .tp-lead { color: var(--muted); max-width: 66ch; }
+  .tp-note { border: 1px solid rgba(var(--blue), .35); background: rgba(var(--blue), .08); border-radius: 16px; padding: 12px 16px; font-size: .92rem; max-width: 66ch; }
+  .tp-note b { color: rgb(var(--blue)); }
+  .tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .tools span { color: var(--muted); font-size: .88rem; }
+  .tools button { min-height: 42px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); font-weight: 600; font-size: .9rem; }
+  .tools button:hover { border-color: rgba(var(--blue), .7); }
+</style>
+<main class="tp">
+  <p class="tp-k">soundofdrip.com · test page</p>
+  <h1>The Deck, Capsule shape</h1>
+  <p class="tp-lead">This is the look you chose: the DJ-mixer design in a capsule, with the timer as the glowing edge of the window. The picture below shows it; the working bubble is at the bottom right, and it talks to the real avatar.</p>
+  <p class="tp-note"><b>The timer.</b> It starts with the visitor's first message. In the last minute it turns red and blinks. At 0:00 the avatar says goodbye and the typing box locks. The replies come from the real avatar, so every message uses one run.</p>
+  <div class="tools">
+    <span>Timer test tools:</span>
+    <button type="button" id="tool-jump">Jump to the last 20 seconds</button>
+    <button type="button" id="tool-reset">Start a new test chat</button>
+  </div>
+
+<!-- ============ 2. THE FOUR PREVIEWS ============ -->
+<style>
+  .gal { display: grid; grid-template-columns: minmax(0, 400px); gap: 22px; align-items: start; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .card.on { border-color: rgba(var(--blue), .7); box-shadow: 0 0 0 1px rgba(var(--blue), .35); }
+  .card-top { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: baseline; }
+  .card-n { font-size: 1.7rem; font-weight: 800; line-height: 1; color: rgb(var(--blue)); font-variant-numeric: tabular-nums; }
+  .card h2 { font-size: 1.2rem; line-height: 1.15; }
+  .card p { grid-column: 2; color: var(--muted); font-size: .88rem; }
+  .try { min-height: 46px; border-radius: 999px; font-weight: 700; background: rgb(var(--blue)); color: #04060a; padding: 0 20px; }
+  .card.on .try { background: none; color: var(--ink); border: 1px solid rgba(var(--blue), .7); }
+  /* A preview is the same chat window, set down inside the card (not floating) and switched off so it cannot be typed in. */
+  .pv { display: flex; flex-direction: column; align-items: flex-end; gap: 40px; padding: 14px 14px 22px; }
+  .pv .av-chat { position: relative; right: auto; bottom: auto; width: 340px; max-width: 100%; height: 510px; margin: 0 auto; animation: none; }   /* the real size */
+  .pv .av-log { overflow: hidden; }
+  .pv .av-fab { position: relative; right: auto; bottom: auto; z-index: 0; pointer-events: none; margin-right: 14px; }
+</style>
+  <div class="gal" id="gal"></div>
+</main>
+
+<!-- ============ 3. THE BUBBLE: The Deck ============ -->
+<style>
+  /* The bubble's own settings. --left is the share of call time remaining: 1 = full, 0 = none. The script updates it four times a second. */
+  .av { --left: 1; --red: 232,36,58; --lcd: #7dffb0; --lcd-dim: #4fbf85; --lcd-bg: #0b1a12; --edge: #41444e; --ink: #f2f2f5; --muted: #a7a9b4;
+    --clock: var(--lcd);                                                   /* colour of the timer: green, then red in the last minute */
+    --lcdfont: "Share Tech Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--ink); }
+  .av.is-warn { --clock: #ff5c6c; }
+
+  /* ---- The launcher: your face on the label of a spinning record ---- */
+  .av-fab { position: fixed; right: clamp(14px, 2.2vw, 28px); bottom: clamp(14px, 2.2vw, 28px); z-index: 1500; isolation: isolate; display: flex; align-items: center; gap: 24px; text-align: left; }
+  .av-fab-label { padding: 9px 14px; border-radius: 6px; background: var(--lcd-bg); border: 1px solid #1f3a2a; color: var(--lcd); font-family: var(--lcdfont); text-transform: uppercase; line-height: 1.25;
+    box-shadow: inset 0 2px 8px rgba(0,0,0,.7), 0 8px 30px rgba(0,0,0,.35); text-shadow: 0 0 6px rgba(125,255,176,.5); transition: transform .25s; }
+  .av-fab-label b { display: block; font-size: .78rem; font-weight: 400; letter-spacing: .05em; }
+  .av-fab-label small { display: block; font-size: .6rem; color: var(--lcd-dim); letter-spacing: .04em; }
+  .av-fab:hover .av-fab-label { transform: translateX(-3px); }
+  .av-face { position: relative; border-radius: 50%; flex: none; background: #1a1d27 url(data:image/webp;base64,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) center/cover; }
+  .av-fab .av-face { width: 60px; height: 60px; transition: transform .25s;                                            /* the rings are the record's grooves */
+    box-shadow: 0 0 0 3px #0b0b0d, 0 0 0 4px #34363e, 0 0 0 8px #0e0e11, 0 0 0 9px #2a2c33, 0 0 0 13px #0e0e11, 0 0 0 14px #34363e, 0 10px 30px rgba(0,0,0,.6); }
+  .av-fab:hover .av-face, .av-fab:focus-visible .av-face { transform: scale(1.06); }
+  .av-fab::after { content: ""; position: absolute; right: -14px; bottom: -14px; width: 88px; height: 88px; border-radius: 50%; pointer-events: none;   /* the moving shine that makes the record look like it spins */
+    background: conic-gradient(transparent 0 20deg, rgba(255,255,255,.3) 35deg, transparent 50deg 200deg, rgba(255,255,255,.18) 215deg, transparent 230deg);
+    -webkit-mask: radial-gradient(circle, transparent 31px, #000 32px); mask: radial-gradient(circle, transparent 31px, #000 32px); animation: av-spin 2.4s linear infinite; }
+  .av-fab::before { content: ""; position: absolute; right: -6px; bottom: -6px; width: 72px; height: 72px; border-radius: 50%; pointer-events: none; z-index: 1;    /* a turning ring of the four hero colours */
+    background: conic-gradient(#e8243a, #b87dff, #40e0c4, #50a0ff, #e8243a); animation: av-spin 6s linear infinite; filter: drop-shadow(0 0 6px rgba(184,125,255,.9));
+    -webkit-mask: radial-gradient(circle, transparent 32.5px, #000 33px 35.5px, transparent 36px); mask: radial-gradient(circle, transparent 32.5px, #000 33px 35.5px, transparent 36px); }
+  .av-face::after { content: ""; position: absolute; right: 1px; bottom: 2px; width: 13px; height: 13px; border-radius: 50%; background: #34d399; border: 2px solid #0b0d13; animation: av-pulse 1.8s infinite; }   /* green dot = it is live */
+  @keyframes av-pulse { 0% { box-shadow: 0 0 0 0 rgba(52,211,153,.7); } 70% { box-shadow: 0 0 0 9px rgba(52,211,153,0); } 100% { box-shadow: 0 0 0 0 rgba(52,211,153,0); } }
+  @keyframes av-spin { to { transform: rotate(360deg); } }
+  .av-fab-ai { display: none; }
+  .av-fab[aria-expanded="true"] .av-fab-label { display: none; }
+  @media (max-width: 640px) {
+    .av-fab-label { display: none; }
+    .av-fab-ai { display: block; position: absolute; left: -8px; top: -10px; font-size: .62rem; font-weight: 700; letter-spacing: .04em; background: var(--lcd); color: var(--lcd-bg); border-radius: 3px; padding: 2px 6px; z-index: 2; }
+    .av-live .av-fab[aria-expanded="true"] { display: none; }           /* on a phone the chat sits where the button was */
+    .av-fab::before { width: 66px; height: 66px; -webkit-mask: radial-gradient(circle, transparent 29.5px, #000 30px 32.5px, transparent 33px); mask: radial-gradient(circle, transparent 29.5px, #000 30px 32.5px, transparent 33px); }
+  }
+
+  /* ---- The chat window: a slab of brushed metal with a screw in each corner ---- */
+  .av-chat { position: fixed; z-index: 1600; right: clamp(14px, 2.2vw, 28px); bottom: calc(clamp(14px, 2.2vw, 28px) + 86px);
+    width: 340px; height: min(510px, calc(100% - 120px)); display: flex; flex-direction: column; overflow: hidden; border-radius: 16px; border: 1px solid var(--edge);
+    background: repeating-linear-gradient(0deg, rgba(255,255,255,.02) 0 1px, transparent 1px 3px), linear-gradient(180deg, #24262d, #131419);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 24px 60px rgba(0,0,0,.6); animation: av-in .35s ease both; }
+  .av-chat[hidden] { display: none; }
+  @keyframes av-in { from { opacity: 0; transform: translateY(24px); } }
+  .av-chat::before { content: ""; position: absolute; inset: 6px; pointer-events: none; z-index: 5;
+    --s: radial-gradient(circle, #8a8e99 0 2px, #0c0d10 2.5px 4px, transparent 4.5px);
+    background: var(--s) 0 0/9px 9px no-repeat, var(--s) 100% 0/9px 9px no-repeat, var(--s) 0 100%/9px 9px no-repeat, var(--s) 100% 100%/9px 9px no-repeat; }
+  @media (max-width: 640px) { .av-live .av-chat { right: 10px; bottom: 10px; width: min(340px, calc(100% - 20px)); height: min(64vh, 470px); height: min(64dvh, 470px); } }
+
+  /* ---- Top strip: your face, the green screen (name on the left, time left on the right), the close button ---- */
+  .av-head { position: relative; display: flex; align-items: center; gap: 10px; padding: 14px 14px 8px 16px; flex: none; }
+  .av-jog { position: relative; flex: none; display: grid; place-items: center; }
+  .av-head .av-face { width: 36px; height: 36px; border: 2px solid #8b8f9a; z-index: 1; }
+  .av-head .av-face::after { width: 11px; height: 11px; right: -2px; bottom: -1px; }
+  .av-lcd { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--lcd-bg); color: var(--lcd); font-family: var(--lcdfont);
+    padding: 6px 10px; border-radius: 6px; box-shadow: inset 0 0 0 1px #1f3a2a, inset 0 2px 8px rgba(0,0,0,.7); text-shadow: 0 0 6px rgba(125,255,176,.5); }
+  .av-who { min-width: 0; line-height: 1.25; overflow: hidden; }
+  .av-who b { display: flex; align-items: center; gap: 5px; font-size: .62rem; font-weight: 400; text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; }
+  .av-tag { font-size: .56rem; background: var(--lcd); color: var(--lcd-bg); border-radius: 3px; padding: 1px 5px; text-shadow: none; }
+  .av-who small { display: block; font-size: .52rem; color: var(--lcd-dim); text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .av-timer { flex: none; text-align: right; line-height: 1.05; color: var(--clock); }
+  .av-timer small { display: block; font-size: .44rem; letter-spacing: .06em; color: var(--lcd-dim); white-space: nowrap; }
+  .av-time { display: block; font-size: 1.2rem; font-weight: 400; font-variant-numeric: tabular-nums; }
+  .is-warn .av-time { text-shadow: 0 0 8px rgba(255,92,108,.8); animation: av-blink 1s steps(1) infinite; }             /* last minute: red and blinking */
+  .is-ended .av-time { animation: none; }
+  @keyframes av-blink { 50% { opacity: .35; } }
+  .av-x { flex: none; width: 34px; height: 34px; border-radius: 8px; font-size: 1.3rem; line-height: 1; background: linear-gradient(180deg, #2f323b, #1b1d23); box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 2px 0 #000; }
+
+  /* ---- DJ hardware: knobs, LED level ladders, the track line on the screen, and the crossfader ---- */
+  /* A knob: a metal cap with a white pointer and a coloured light ring. --c is its colour, --turn how far it is turned. */
+  .av-knob { position: relative; display: block; flex: none; width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #6b6f7a, #1b1d23 72%);
+    box-shadow: 0 0 0 2px #0c0d10, 0 0 0 3px rgba(var(--c), .95), 0 0 12px rgba(var(--c), .75), 0 3px 4px rgba(0,0,0,.6); }
+  .av-knob::after { content: ""; position: absolute; left: 50%; top: 2px; width: 2px; height: 7px; margin-left: -1px; border-radius: 1px; background: #fff; transform-origin: 50% 9px; transform: rotate(var(--turn, 0deg)); }
+  /* An LED ladder: a stack of lights (green, amber, red on top). It sits low when idle and jumps while the avatar is answering. */
+  .av-led { display: block; flex: none; width: 16px; height: 36px; background: linear-gradient(0deg, #34d399 0 55%, #f5c542 55% 80%, #e8243a 80%);
+    -webkit-mask: repeating-linear-gradient(0deg, #000 0 3px, transparent 3px 5px); mask: repeating-linear-gradient(0deg, #000 0 3px, transparent 3px 5px);
+    clip-path: inset(80% 0 0 0); filter: drop-shadow(0 0 4px rgba(52,211,153,.7)); }
+  .is-busy .av-led { animation: led-level 1.1s steps(1) infinite; }
+  .is-busy .av-led + .av-face + .av-led { animation-duration: .9s; animation-delay: .2s; }                    /* the right ladder moves a little differently from the left */
+  @keyframes led-level { 0% { clip-path: inset(55% 0 0 0); } 15% { clip-path: inset(22% 0 0 0); } 30% { clip-path: inset(40% 0 0 0); } 45% { clip-path: inset(8% 0 0 0); } 60% { clip-path: inset(48% 0 0 0); } 80% { clip-path: inset(30% 0 0 0); } }
+  /* The track line along the bottom of the green screen: a small waveform; the red playhead moves right as the call time runs out. */
+  .av-track { position: relative; flex: 0 0 100%; height: 8px; overflow: hidden; background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20270%2024%27%20preserveAspectRatio%3D%27none%27%20fill%3D%27%234fbf85%27%3E%3Crect%20x%3D%270%27%20y%3D%279.5%27%20width%3D%272%27%20height%3D%275%27/%3E%3Crect%20x%3D%273%27%20y%3D%279.5%27%20width%3D%272%27%20height%3D%275%27/%3E%3Crect%20x%3D%276%27%20y%3D%277.5%27%20width%3D%272%27%20height%3D%279%27/%3E%3Crect%20x%3D%279%27%20y%3D%279.0%27%20width%3D%272%27%20height%3D%276%27/%3E%3Crect%20x%3D%2712%27%20y%3D%277.0%27%20width%3D%272%27%20height%3D%2710%27/%3E%3Crect%20x%3D%2715%27%20y%3D%277.0%27%20width%3D%272%27%20height%3D%2710%27/%3E%3Crect%20x%3D%2718%27%20y%3D%278.0%27%20width%3D%272%27%20height%3D%278%27/%3E%3Crect%20x%3D%2721%27%20y%3D%275.5%27%20width%3D%272%27%20height%3D%2713%27/%3E%3Crect%20x%3D%2724%27%20y%3D%277.5%27%20width%3D%272%27%20height%3D%279%27/%3E%3Crect%20x%3D%2727%27%20y%3D%275.0%27%20width%3D%272%27%20height%3D%2714%27/%3E%3Crect%20x%3D%2730%27%20y%3D%277.0%27%20width%3D%272%27%20height%3D%2710%27/%3E%3Crect%20x%3D%2733%27%20y%3D%276.5%27%20width%3D%272%27%20height%3D%2711%27/%3E%3Crect%20x%3D%2736%27%20y%3D%274.5%27%20width%3D%272%27%20height%3D%2715%27/%3E%3Crect%20x%3D%2739%27%20y%3D%272.0%27%20width%3D%272%27%20height%3D%2720%27/%3E%3Crect%20x%3D%2742%27%20y%3D%276.5%27%20width%3D%272%27%20height%3D%2711%27/%3E%3Crect%20x%3D%2745%27%20y%3D%275.5%27%20width%3D%272%27%20height%3D%2713%27/%3E%3Crect%20x%3D%2748%27%20y%3D%273.5%27%20width%3D%272%27%20height%3D%2717%27/%3E%3Crect%20x%3D%2751%27%20y%3D%271.5%27%20width%3D%272%27%20height%3D%2721%27/%3E%3Crect%20x%3D%2754%27%20y%3D%274.0%27%20width%3D%272%27%20height%3D%2716%27/%3E%3Crect%20x%3D%2757%27%20y%3D%275.5%27%20width%3D%272%27%20height%3D%2713%27/%3E%3Crect%20x%3D%2760%27%20y%3D%272.5%27%20width%3D%272%27%20height%3D%2719%27/%3E%3Crect%20x%3D%2763%27%20y%3D%277.5%27%20width%3D%272%27%20height%3D%279%27/%3E%3Crect%20x%3D%2766%27%20y%3D%274.5%27%20width%3D%272%27%20height%3D%2715%27/%3E%3Crect%20x%3D%2769%27%20y%3D%277.5%27%20width%3D%272%27%20height%3D%279%27/%3E%3Crect%20x%3D%2772%27%20y%3D%278.5%27%20width%3D%272%27%20height%3D%277%27/%3E%3Crect%20x%3D%2775%27%20y%3D%279.0%27%20width%3D%272%27%20height%3D%276%27/%3E%3Crect%20x%3D%2778%27%20y%3D%278.5%27%20width%3D%272%27%20height%3D%277%27/%3E%3Crect%20x%3D%2781%27%20y%3D%277.5%27%20width%3D%272%27%20height%3D%279%27/%3E%3Crect%20x%3D%2784%27%20y%3D%2710.0%27%20width%3D%272%27%20height%3D%274%27/%3E%3Crect%20x%3D%2787%27%20y%3D%278.5%27%20width%3D%272%27%20height%3D%277%27/%3E%3Crect%20x%3D%2790%27%20y%3D%277.5%27%20width%3D%272%27%20height%3D%279%27/%3E%3Crect%20x%3D%2793%27%20y%3D%278.0%27%20width%3D%272%27%20height%3D%278%27/%3E%3Crect%20x%3D%2796%27%20y%3D%277.0%27%20width%3D%272%27%20height%3D%2710%27/%3E%3Crect%20x%3D%2799%27%20y%3D%278.5%27%20width%3D%272%27%20height%3D%277%27/%3E%3Crect%20x%3D%27102%27%20y%3D%278.0%27%20width%3D%272%27%20height%3D%278%27/%3E%3Crect%20x%3D%27105%27%20y%3D%277.0%27%20width%3D%272%27%20height%3D%2710%27/%3E%3Crect%20x%3D%27108%27%20y%3D%274.5%27%20width%3D%272%27%20height%3D%2715%27/%3E%3Crect%20x%3D%27111%27%20y%3D%275.5%27%20width%3D%272%27%20height%3D%2713%27/%3E%3Crect%20x%3D%27114%27%20y%3D%275.5%27%20width%3D%272%27%20height%3D%2713%27/%3E%3Crect%20x%3D%27117%27%20y%3D%274.0%27%20width%3D%272%27%20height%3D%2716%27/%3E%3Crect%20x%3D%27120%27%20y%3D%274.5%27%20width%3D%272%27%20height%3D%2715%27/%3E%3Crect%20x%3D%27123%27%20y%3D%275.5%27%20width%3D%272%27%20height%3D%2713%27/%3E%3Crect%20x%3D%27126%27%20y%3D%272.0%27%20width%3D%272%27%20height%3D%2720%27/%3E%3Crect%20x%3D%27129%27%20y%3D%273.0%27%20width%3D%272%27%20height%3D%2718%27/%3E%3Crect%20x%3D%27132%27%20y%3D%275.5%27%20width%3D%272%27%20height%3D%2713%27/%3E%3Crect%20x%3D%27135%27%20y%3D%274.0%27%20width%3D%272%27%20height%3D%2716%27/%3E%3Crect%20x%3D%27138%27%20y%3D%274.5%27%20width%3D%272%27%20height%3D%2715%27/%3E%3Crect%20x%3D%27141%27%20y%3D%272.5%27%20width%3D%272%27%20height%3D%2719%27/%3E%3Crect%20x%3D%27144%27%20y%3D%274.0%27%20width%3D%272%27%20height%3D%2716%27/%3E%3Crect%20x%3D%27147%27%20y%3D%276.5%27%20width%3D%272%27%20height%3D%2711%27/%3E%3Crect%20x%3D%27150%27%20y%3D%273.5%27%20width%3D%272%27%20height%3D%2717%27/%3E%3Crect%20x%3D%27153%27%20y%3D%278.0%27%20width%3D%272%27%20height%3D%278%27/%3E%3Crect%20x%3D%27156%27%20y%3D%277.0%27%20width%3D%272%27%20height%3D%2710%27/%3E%3Crect%20x%3D%27159%27%20y%3D%276.5%27%20width%3D%272%27%20height%3D%2711%27/%3E%3Crect%20x%3D%27162%27%20y%3D%279.0%27%20width%3D%272%27%20height%3D%276%27/%3E%3Crect%20x%3D%27165%27%20y%3D%278.5%27%20width%3D%272%27%20height%3D%277%27/%3E%3Crect%20x%3D%27168%27%20y%3D%2710.0%27%20width%3D%272%27%20height%3D%274%27/%3E%3Crect%20x%3D%27171%27%20y%3D%278.5%27%20width%3D%272%27%20height%3D%277%27/%3E%3Crect%20x%3D%27174%27%20y%3D%277.5%27%20width%3D%272%27%20height%3D%279%27/%3E%3Crect%20x%3D%27177%27%20y%3D%277.5%27%20width%3D%272%27%20height%3D%279%27/%3E%3Crect%20x%3D%27180%27%20y%3D%275.5%27%20width%3D%272%27%20height%3D%2713%27/%3E%3Crect%20x%3D%27183%27%20y%3D%277.5%27%20width%3D%272%27%20height%3D%279%27/%3E%3Crect%20x%3D%27186%27%20y%3D%275.0%27%20width%3D%272%27%20height%3D%2714%27/%3E%3Crect%20x%3D%27189%27%20y%3D%275.0%27%20width%3D%272%27%20height%3D%2714%27/%3E%3Crect%20x%3D%27192%27%20y%3D%275.0%27%20width%3D%272%27%20height%3D%2714%27/%3E%3Crect%20x%3D%27195%27%20y%3D%275.0%27%20width%3D%272%27%20height%3D%2714%27/%3E%3Crect%20x%3D%27198%27%20y%3D%272.5%27%20width%3D%272%27%20height%3D%2719%27/%3E%3Crect%20x%3D%27201%27%20y%3D%272.0%27%20width%3D%272%27%20height%3D%2720%27/%3E%3Crect%20x%3D%27204%27%20y%3D%274.5%27%20width%3D%272%27%20height%3D%2715%27/%3E%3Crect%20x%3D%27207%27%20y%3D%273.0%27%20width%3D%272%27%20height%3D%2718%27/%3E%3Crect%20x%3D%27210%27%20y%3D%276.5%27%20width%3D%272%27%20height%3D%2711%27/%3E%3Crect%20x%3D%27213%27%20y%3D%273.0%27%20width%3D%272%27%20height%3D%2718%27/%3E%3Crect%20x%3D%27216%27%20y%3D%273.0%27%20width%3D%272%27%20height%3D%2718%27/%3E%3Crect%20x%3D%27219%27%20y%3D%271.5%27%20width%3D%272%27%20height%3D%2721%27/%3E%3Crect%20x%3D%27222%27%20y%3D%272.5%27%20width%3D%272%27%20height%3D%2719%27/%3E%3Crect%20x%3D%27225%27%20y%3D%276.0%27%20width%3D%272%27%20height%3D%2712%27/%3E%3Crect%20x%3D%27228%27%20y%3D%275.5%27%20width%3D%272%27%20height%3D%2713%27/%3E%3Crect%20x%3D%27231%27%20y%3D%274.5%27%20width%3D%272%27%20height%3D%2715%27/%3E%3Crect%20x%3D%27234%27%20y%3D%278.0%27%20width%3D%272%27%20height%3D%278%27/%3E%3Crect%20x%3D%27237%27%20y%3D%276.5%27%20width%3D%272%27%20height%3D%2711%27/%3E%3Crect%20x%3D%27240%27%20y%3D%278.0%27%20width%3D%272%27%20height%3D%278%27/%3E%3Crect%20x%3D%27243%27%20y%3D%278.5%27%20width%3D%272%27%20height%3D%277%27/%3E%3Crect%20x%3D%27246%27%20y%3D%279.0%27%20width%3D%272%27%20height%3D%276%27/%3E%3Crect%20x%3D%27249%27%20y%3D%277.5%27%20width%3D%272%27%20height%3D%279%27/%3E%3Crect%20x%3D%27252%27%20y%3D%2710.0%27%20width%3D%272%27%20height%3D%274%27/%3E%3Crect%20x%3D%27255%27%20y%3D%279.5%27%20width%3D%272%27%20height%3D%275%27/%3E%3Crect%20x%3D%27258%27%20y%3D%278.5%27%20width%3D%272%27%20height%3D%277%27/%3E%3Crect%20x%3D%27261%27%20y%3D%276.5%27%20width%3D%272%27%20height%3D%2711%27/%3E%3Crect%20x%3D%27264%27%20y%3D%278.5%27%20width%3D%272%27%20height%3D%277%27/%3E%3Crect%20x%3D%27267%27%20y%3D%277.0%27%20width%3D%272%27%20height%3D%2710%27/%3E%3C/svg%3E") center/100% 100% no-repeat; }
+  .av-track::before { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: calc((1 - var(--left)) * 100%); background: rgba(11,26,18,.8); }            /* the part already played, dimmed */
+  .av-track::after { content: ""; position: absolute; top: 0; bottom: 0; left: calc((1 - var(--left)) * 100%); width: 2px; margin-left: -1px; background: #ff5c6c; box-shadow: 0 0 6px #ff5c6c; }   /* the playhead */
+  /* The mixer strip in the bottom curve: knob, crossfader, knob. The fader slides to YOU while the visitor types and to DRIP while the avatar answers. */
+  .av-mix { order: 5; flex: none; display: flex; align-items: flex-start; justify-content: center; gap: 12px; height: 58px; padding-top: 3px; }
+  .av-xf { display: flex; align-items: center; gap: 6px; height: 22px; font: .5rem var(--lcdfont); letter-spacing: .1em; }
+  .av-xf small:first-child { color: #ff6e7d; text-shadow: 0 0 6px rgba(255,110,125,.7); }
+  .av-xf small:last-child { color: #34d399; text-shadow: 0 0 6px rgba(52,211,153,.7); }
+  .av-xf-slot { position: relative; display: block; width: 84px; height: 8px; border-radius: 4px; background: #07080a; box-shadow: inset 0 1px 3px rgba(0,0,0,.9), 0 1px 0 rgba(255,255,255,.1); }
+  .av-xf-cap { position: absolute; top: 50%; left: 50%; width: 16px; height: 22px; margin: -11px 0 0 -8px; border-radius: 3px; background: linear-gradient(180deg, #9a9ea9, #3a3d47);
+    box-shadow: 0 2px 4px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.45); transition: left .45s cubic-bezier(.2,.8,.2,1); }
+  .av-xf-cap::after { content: ""; position: absolute; left: 50%; top: 3px; bottom: 3px; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 6px #fff; }
+  .is-typing .av-xf-cap { left: 14%; }
+  .is-busy .av-xf-cap { left: 86%; }
+  @keyframes deck-vu { from { transform: scaleY(.18); } to { transform: scaleY(1); } }
+  .av-deco { display: none; }
+  .av-status, .av-practice { flex: none; font: .62rem var(--lcdfont); letter-spacing: .14em; text-transform: uppercase; text-align: center; padding: 4px 12px; border-bottom: 1px solid #000; }
+  .av-practice { color: var(--muted); background: rgba(255,255,255,.03); }
+  .av-status { color: #ff9aa5; background: #2a0f14; }
+  .av-status[hidden], .av-practice[hidden] { display: none; }
+
+  /* ---- The conversation: each message is a channel strip, like the channels on a mixer ---- */
+  .av-log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px; display: flex; flex-direction: column; gap: 8px; background: #0e0f13; box-shadow: inset 0 3px 10px rgba(0,0,0,.7); }
+  .av-msg { max-width: 88%; padding: 8px 12px; border-radius: 6px; font-size: .88rem; line-height: 1.42; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .av-msg::before { display: block; font: .56rem var(--lcdfont); letter-spacing: .14em; margin-bottom: 3px; }
+  .av-msg.me { align-self: flex-start; background: #171920; border: 1px solid #2b2e37; border-left: 3px solid #34d399; box-shadow: -8px 0 16px -9px rgba(52,211,153,.9); }
+  .av-msg.me::before { content: "CH 1 · DRIP"; color: #34d399; }
+  .av-msg.you { align-self: flex-end; background: #1d1417; border: 1px solid #47262b; border-right: 3px solid rgb(var(--red)); box-shadow: 8px 0 16px -9px rgba(var(--red), .9); }
+  .av-msg.you::before { content: "CH 2 · YOU"; color: #ff6e7d; text-align: right; }
+  .av-msg.new { animation: av-pop .25s ease both; }
+  @keyframes av-pop { from { opacity: 0; transform: translateY(8px); } }
+  .av-links { align-self: flex-start; display: flex; flex-wrap: wrap; gap: 8px; max-width: 88%; }
+  .av-links a { display: inline-flex; align-items: center; min-height: 36px; padding: 6px 12px; border-radius: 6px; text-decoration: none; font-size: .8rem; font-weight: 600; border: 1px solid #34d399; background: rgba(52,211,153,.12); }
+  .av-typing { align-self: flex-start; display: flex; align-items: flex-end; gap: 3px; height: 36px; padding: 8px 12px; border-radius: 6px; background: #171920; border: 1px solid #2b2e37; border-left: 3px solid #34d399; }   /* "typing" = bouncing level bars */
+  .av-typing i { display: block; width: 4px; height: 18px; border-radius: 1px; background: #34d399; transform-origin: bottom; animation: deck-vu .6s infinite alternate ease-in-out; }
+  .av-typing i:nth-child(2) { animation-delay: .15s; } .av-typing i:nth-child(3) { animation-delay: .3s; } .av-typing i:nth-child(4) { animation-delay: .1s; } .av-typing i:nth-child(5) { animation-delay: .25s; }
+
+  /* ---- The four big tap buttons: glowing rubber pads ---- */
+  .av-quick { align-self: stretch; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 2px; }
+  .av-quick button { position: relative; min-height: 54px; padding: 8px 10px; border-radius: 10px; border: 1px solid rgb(var(--c)); text-transform: uppercase; letter-spacing: .06em; font-size: .72rem; font-weight: 700; line-height: 1.2; text-align: center;
+    background: radial-gradient(120% 120% at 50% 0%, rgba(var(--c), .8), rgba(var(--c), .22) 70%); box-shadow: 0 0 20px rgba(var(--c), .55), inset 0 1px 0 rgba(255,255,255,.32), inset 0 -4px 0 rgba(0,0,0,.4);
+    transition: filter .15s, transform .1s; animation: pad-breathe 2.6s ease-in-out infinite; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+  .av-quick button::after { content: ""; position: absolute; right: 7px; top: 7px; width: 5px; height: 5px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px 2px rgb(var(--c)); }   /* the pad's little light */
+  .av-quick button:nth-child(2) { animation-delay: .65s; } .av-quick button:nth-child(3) { animation-delay: 1.3s; } .av-quick button:nth-child(4) { animation-delay: 1.95s; }
+  @keyframes pad-breathe { 50% { box-shadow: 0 0 34px rgba(var(--c), .95), inset 0 1px 0 rgba(255,255,255,.32), inset 0 -4px 0 rgba(0,0,0,.4); filter: brightness(1.18); } }
+  .av-quick button:hover { filter: brightness(1.25); }
+  .av-quick button:active { transform: translateY(2px); filter: brightness(1.6); box-shadow: 0 0 26px rgba(var(--c), .8), inset 0 -1px 0 rgba(0,0,0,.4); }   /* a pressed pad sinks and flashes */
+  .is-ended .av-quick button { opacity: .4; pointer-events: none; }
+
+  /* ---- The typing row: a green screen to type on, and a glowing PLAY button to send ---- */
+  .av-form { flex: none; display: flex; gap: 8px; padding: 10px 12px 12px; border-top: 1px solid #000; box-shadow: inset 0 1px 0 rgba(255,255,255,.07); }
+  .av-form input { flex: 1; min-width: 0; font-family: var(--lcdfont); font-size: 1rem; color: var(--lcd); background: var(--lcd-bg); border: 1px solid #1f3a2a; border-radius: 8px; padding: 0 14px; min-height: 44px; box-shadow: inset 0 2px 8px rgba(0,0,0,.7); }
+  .av-form input::placeholder { color: #3f8f66; }
+  .av-form input:focus { outline: 2px solid var(--lcd-dim); outline-offset: 1px; }
+  .av-form input:disabled { opacity: .5; }
+  .av-send { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: #fff; border: 2px solid #0c0d10;
+    background: conic-gradient(#2a2c34, #6a6d76, #2a2c34, #6a6d76, #2a2c34); box-shadow: 0 0 0 2px #34d399, 0 0 16px rgba(52,211,153,.8); color: #7dffb0; }
+  .is-busy .av-send { animation: av-blink 1s steps(1) infinite; }                     /* blinks while the avatar is answering, like a deck that is cueing */
+  .av-send[disabled] { opacity: .45; cursor: default; }
+  .av-send svg { width: 18px; height: 18px; }
+</style>
+
+<!-- ============ THE CAPSULE SHAPE, part 1: the round layout and the glowing-edge timer ============ -->
+<style>
+  /* --ring is the colour of the timer edge: the four hero colours in a circle, or plain red in the last minute */
+  [data-family="round"] { --ring: conic-gradient(#34d399, #40e0c4 20%, #50a0ff 45%, #b87dff 70%, #e8243a); }
+  [data-family="round"].is-warn { --ring: linear-gradient(#ff5c6c, #ff5c6c); }
+  /* Coloured stage light falling on the metal: red and violet from the top, teal and blue from the bottom */
+  [data-family="round"] .av-chat { border: 0;
+    background: radial-gradient(150px 110px at 10% 7%, rgba(232,36,58,.3), transparent 70%), radial-gradient(150px 110px at 90% 7%, rgba(184,125,255,.3), transparent 70%),
+      radial-gradient(160px 110px at 12% 95%, rgba(64,224,196,.26), transparent 70%), radial-gradient(160px 110px at 88% 95%, rgba(80,160,255,.28), transparent 70%),
+      repeating-linear-gradient(0deg, rgba(255,255,255,.02) 0 1px, transparent 1px 3px), linear-gradient(180deg, #24262d, #131419);
+    box-shadow: 0 0 26px rgba(64,224,196,.3), 0 0 70px rgba(184,125,255,.2), 0 24px 60px rgba(0,0,0,.6); }
+  [data-family="round"].is-warn .av-chat { box-shadow: 0 0 30px rgba(255,92,108,.5), 0 0 70px rgba(255,92,108,.2), 0 24px 60px rgba(0,0,0,.6); }
+  /* The timer is the edge of the window itself: a ring that is full at 5:00 and empties as time runs out.
+     Two layers: the colours, and on top a grey cover over the part of the ring that is already used up. */
+  [data-family="round"] .av-chat::after, [data-family="round"] .av-chat::before { content: ""; display: block; position: absolute; inset: 0; border-radius: inherit; padding: 4px; pointer-events: none; z-index: 6;
+    background: conic-gradient(transparent calc(var(--left) * 360deg), #23252c 0), var(--ring);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+  /* The second copy is wider and blurred: it is the soft glow the ring throws onto the inside of the window */
+  [data-family="round"] .av-chat::before { padding: 9px; z-index: 5; filter: blur(7px); opacity: .85;
+    background: conic-gradient(transparent calc(var(--left) * 360deg), #15161b 0), var(--ring); }       /* the used-up part glows dark, so it does not show */
+  /* Top cap: your face on a small record, then the green screen and the close button side by side */
+  [data-family="round"] .av-head { flex-wrap: wrap; justify-content: center; gap: 8px; padding: 16px 0 9px; border-bottom: 1px solid #000; box-shadow: 0 1px 0 rgba(255,255,255,.07); }
+  [data-family="round"] .av-jog { flex: 0 0 100%; display: flex; align-items: center; justify-content: center; gap: 12px; height: 62px; }
+  [data-family="round"] .av-jog .av-knob { align-self: flex-end; margin-bottom: 1px; }
+  [data-family="round"] .av-head .av-face { width: 52px; height: 52px; margin: 0 16px; border: 0; box-shadow: 0 0 0 2px #0b0b0d, 0 0 0 3px #4a4d57; }
+  /* Around your face: a ring of the four hero colours that keeps turning (faster while the avatar answers), then a ring of tick marks, like a jog wheel */
+  [data-family="round"] .av-jog::before, [data-family="round"] .av-jog::after { content: ""; position: absolute; left: 50%; top: 50%; border-radius: 50%; pointer-events: none; }
+  [data-family="round"] .av-jog::before { width: 72px; height: 72px; margin: -36px 0 0 -36px; background: conic-gradient(#e8243a, #b87dff, #40e0c4, #50a0ff, #e8243a);
+    -webkit-mask: radial-gradient(circle, transparent 30.5px, #000 31px 35px, transparent 35.5px); mask: radial-gradient(circle, transparent 30.5px, #000 31px 35px, transparent 35.5px);
+    animation: av-spin 6s linear infinite; filter: drop-shadow(0 0 5px rgba(184,125,255,.8)); }
+  [data-family="round"].is-busy .av-jog::before { animation-duration: 1.2s; }
+  [data-family="round"] .av-jog::after { width: 84px; height: 84px; margin: -42px 0 0 -42px; background: repeating-conic-gradient(#7a7e89 0 2deg, transparent 2deg 12deg);
+    -webkit-mask: radial-gradient(circle, transparent 38px, #000 38.5px 41.5px, transparent 42px); mask: radial-gradient(circle, transparent 38px, #000 38.5px 41.5px, transparent 42px); }
+  [data-family="round"] .av-head .av-face::after { right: 0; bottom: 1px; }
+  [data-family="round"] .av-lcd { flex: 0 0 200px; flex-wrap: wrap; row-gap: 3px; padding: 5px 9px 6px; border-radius: 10px; }
+  [data-family="round"] .av-lcd .av-who { flex: 1; }
+  [data-family="round"] .av-x { width: 30px; height: 30px; border-radius: 50%; font-size: 1.15rem; }
+  [data-family="round"] .av-log { padding: 10px 26px; background: radial-gradient(90% 55% at 50% 0%, rgba(80,160,255,.1), transparent), radial-gradient(90% 55% at 50% 100%, rgba(184,125,255,.09), transparent), #0b0c10; }
+  /* Bottom cap: the typing row, then the mixer strip in the curve below it */
+  [data-family="round"] .av-form { order: 4; justify-content: center; padding: 10px 0 6px; }
+  [data-family="round"] .av-form input { flex: 0 1 172px; border-radius: 999px; }
+  [data-family="round"] .av-form input::placeholder { font-size: .8rem; }            /* smaller hint text, so "Type your message" fits the shorter box */
+</style>
+
+<!-- ============ THE CAPSULE SHAPE, part 2: round at both ends, straight sides ============ -->
+<style>
+  [data-shape="pill"] .av-chat { border-radius: 170px; }
+  [data-shape="pill"] .av-lcd { flex-basis: 224px; }
+  [data-shape="pill"] .av-log { padding: 10px 18px; }
+  [data-shape="pill"] .av-form input { flex-basis: 204px; }
+</style>
+
+<!-- The working bubble is built here by the script below -->
+<div class="av av-live" id="av" data-shape="pill" data-family="round"></div>
+
+<!-- ============ 4. THE BRAIN OF THE BUBBLE ============ -->
+<script>
+/* ---------- SETTINGS ---------- */
+const CONFIG = {
+  // Where the bubble sends each message. Empty = practice mode (sample replies, nothing leaves this page).
+  // On the site this becomes the Bubble door in n8n: https://soundofdrip.app.n8n.cloud/webhook/avatar-chat
+  endpoint: 'https://soundofdrip.app.n8n.cloud/webhook/avatar-chat',
+  // The approved greeting. It must match, word for word, the greeting stored in the n8n node "Join the chunks".
+  greeting: "Welcome! I'm Drip's AI avatar, here to talk music, films, events and AI. What's your name?",
+  // Longest message a visitor can send. The Bubble door also cuts at 1,000 characters.
+  maxChars: 1000,
+  // The call timer: 300 seconds = 5 minutes. The clock turns red when 60 seconds are left.
+  callSeconds: 300,
+  warnSeconds: 60,
+  // What the avatar says when the time is up: four lines, all approved by Drip on 23 Dec 2026 (the first is his own wording).
+  // One is picked at random each time a call ends, so a returning visitor does not hear the same goodbye twice in a row.
+  endLines: [
+    "Glad we spoke. Thanks for the chat, our time is up. Message me on WhatsApp, +91 96677 53855, and I'll pick it up personally within a day.",
+    "That's our time for now, and I enjoyed this. Message me on WhatsApp, +91 96677 53855, and I'll carry on personally within a day.",
+    "Thanks for dropping by, the clock has run out on us. Message me on WhatsApp, +91 96677 53855, and I'll get back to you personally within a day.",
+    "This call has reached its time limit, so let's continue on WhatsApp. Message me on +91 96677 53855 and I'll reply personally within a day.",
+  ],
+};
+
+/* The chosen shape. (This was a list of shapes to choose from; one is left.) "id" is the name the styles above use. */
+const SHAPES = [
+  { id: 'pill', family: 'round', name: 'The chosen look, version 2', idea: 'More DJ gear and more light: knobs, level lights, a jog wheel, a crossfader, glowing pads, and a timer edge in your four colours.' },
+];
+
+/* The four big tap buttons. "say" is the message the button sends for the visitor; "c" is its colour (red, violet, teal, blue). */
+const QUICK = [
+  { label: 'Book Drip live', say: 'I want to book Drip live',     c: '232,36,58'   },
+  { label: 'AI films',       say: 'Tell me about your AI films',  c: '184,125,255' },
+  { label: 'AI agents',      say: 'Tell me about your AI agents', c: '64,224,196'  },
+  { label: 'Just exploring', say: "I'm just exploring",           c: '80,160,255'  },
+];
+
+/* ---------- STATE: everything the working bubble remembers while the page is open ---------- */
+function freshState() {
+  return {
+    shape: 'pill',      // the shape of the working bubble (the capsule)
+    open: false,        // is the chat window showing?
+    messages: [],       // the conversation so far: { who: 'me' | 'you', text, links?, quick? }
+    sessionId: '',      // a random code for this visitor's chat, so n8n keeps each chat's memory apart
+    named: false,       // practice mode only: has the visitor given a name yet?
+    draft: '',          // text typed but not sent yet
+    startedAt: 0,       // the moment the visitor sent their first message (0 = the call has not started)
+    ended: false,       // true once the time is up
+  };
+}
+let state = freshState();
+let busy = false;       // true while we wait for an answer, so two messages cannot overlap
+let chatSerial = 0;     // goes up by one each time a new test chat starts, so a late reply from an old chat is thrown away
+
+/* ---------- BUILDING THE BUBBLE ----------
+   One recipe makes both the working bubble and the four previews, so they can never drift apart.
+   "root" is the box to build into. It returns short names for the parts the script needs to touch. */
+function buildBubble(root, idPrefix) {
+  root.innerHTML =
+    '<button class="av-fab" type="button" aria-haspopup="dialog" aria-expanded="false">' +
+      '<span class="av-fab-label"><b>Talk to my AI avatar</b><small>Ask about music, films, events or AI</small></span>' +
+      '<span class="av-face"><span class="av-fab-ai" aria-hidden="true">AI</span></span>' +
+    '</button>' +
+    '<section class="av-chat" role="dialog" aria-label="Chat with Drip\'s AI avatar">' +
+      '<header class="av-head">' +
+        '<span class="av-jog" aria-hidden="true">' +                                                         // top row: knob, LED ladder, your face in the jog wheel, LED ladder, knob
+          '<i class="av-knob" style="--c:232,36,58;--turn:-50deg"></i><i class="av-led"></i>' +
+          '<span class="av-face"></span>' +
+          '<i class="av-led"></i><i class="av-knob" style="--c:184,125,255;--turn:35deg"></i>' +
+        '</span>' +
+        '<div class="av-lcd">' +                                                                           // the green screen
+          '<div class="av-who"><b>Drip\'s AI avatar <span class="av-tag">AI</span></b><small>Music · films · events · AI</small></div>' +
+          '<div class="av-timer" role="timer" aria-label="Time left in this call"><small>TIME LEFT</small><b class="av-time">5:00</b></div>' +
+          '<span class="av-track" aria-hidden="true"></span>' +                                            // the track line: its playhead shows the time used up
+        '</div>' +
+        '<button class="av-x" type="button" aria-label="Close the chat">&times;</button>' +
+      '</header>' +
+      '<div class="av-mix" aria-hidden="true">' +                                                          // the mixer strip in the bottom curve: knob, crossfader, knob
+        '<i class="av-knob" style="--c:64,224,196;--turn:-20deg"></i>' +
+        '<span class="av-xf"><small>YOU</small><span class="av-xf-slot"><i class="av-xf-cap"></i></span><small>DRIP</small></span>' +
+        '<i class="av-knob" style="--c:80,160,255;--turn:55deg"></i>' +
+      '</div>' +
+      '<p class="av-status" hidden></p>' +
+      '<p class="av-practice">Practice mode · sample replies</p>' +
+      '<div class="av-log" role="log" aria-live="polite" aria-label="Conversation"></div>' +
+      '<form class="av-form" autocomplete="off">' +
+        '<input id="' + idPrefix + '-input" type="text" maxlength="1000" placeholder="Type your message" aria-label="Type your message" enterkeyhint="send">' +
+        '<button class="av-send" type="submit" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></button>' +
+      '</form>' +
+    '</section>';
+  const q = (sel) => root.querySelector(sel);
+  return { fab: q('.av-fab'), chat: q('.av-chat'), log: q('.av-log'), form: q('.av-form'), input: q('input'), sendBtn: q('.av-send'),
+           x: q('.av-x'), practice: q('.av-practice'), time: q('.av-time'), status: q('.av-status') };
+}
+
+/* Draw one message into a conversation box. textContent (not innerHTML) is used on purpose: whatever a visitor
+   or the avatar writes is shown as plain text, so nobody can sneak code into the page through a message. */
+function drawMessage(log, msg, isNew, onQuick) {
+  const bubble = document.createElement('div');
+  bubble.className = 'av-msg ' + msg.who + (isNew ? ' new' : '');
+  bubble.textContent = msg.text;
+  log.appendChild(bubble);
+
+  // Link buttons under an answer, for example "Open my AI portfolio". They open in a new tab so the chat keeps going.
+  if (msg.links && msg.links.length) {
+    const row = document.createElement('div');
+    row.className = 'av-links';
+    for (const link of msg.links) {
+      const a = document.createElement('a');
+      a.href = link.href; a.target = '_blank'; a.rel = 'noopener';
+      a.textContent = link.label + ' ↗';
+      row.appendChild(a);
+    }
+    log.appendChild(row);
+  }
+
+  // The four big tap buttons, shown under the message that asks "what can I help you with?"
+  if (msg.quick) {
+    const grid = document.createElement('div');
+    grid.className = 'av-quick';
+    for (const item of QUICK) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = item.label;
+      b.style.setProperty('--c', item.c);
+      if (onQuick) b.addEventListener('click', () => onQuick(item.say));   // tapping sends the message for the visitor
+      grid.appendChild(b);
+    }
+    log.appendChild(grid);
+  }
+}
+
+/* The "typing" marks: five little level bars that bounce while the avatar works on its answer. */
+function typingMarks() {
+  const bars = document.createElement('div');
+  bars.className = 'av-typing';
+  bars.setAttribute('aria-label', 'Drip is typing');
+  bars.innerHTML = '<i></i><i></i><i></i><i></i><i></i>';
+  return bars;
+}
+
+/* ---------- THE WORKING BUBBLE ---------- */
+const liveRoot = document.getElementById('av');
+const live = buildBubble(liveRoot, 'av');
+live.chat.hidden = true;
+
+function drawAll() {
+  live.log.textContent = '';
+  for (const msg of state.messages) drawMessage(live.log, msg, false, send);
+  scrollDown();
+}
+function scrollDown() { live.log.scrollTop = live.log.scrollHeight; }
+
+/* Show or hide the typing bars, and tell the styles the avatar is busy (that is what makes the level meter jump). */
+function showTyping(on) {
+  const old = live.log.querySelector('.av-typing');
+  if (old) old.remove();
+  liveRoot.classList.toggle('is-busy', on);
+  if (on) { live.log.appendChild(typingMarks()); scrollDown(); }
+}
+
+function addMessage(msg) {
+  state.messages.push(msg);
+  drawMessage(live.log, msg, true, send);
+  scrollDown();
+}
+
+function openChat() {
+  state.open = true;
+  live.chat.hidden = false;
+  live.fab.setAttribute('aria-expanded', 'true');
+  // First time: make this chat's code and show the greeting before the visitor types anything.
+  if (!state.sessionId) state.sessionId = makeSessionId();
+  if (!state.messages.length) state.messages.push({ who: 'me', text: CONFIG.greeting });
+  drawAll();
+  live.input.value = state.draft;
+  if (!state.ended) live.input.focus({ preventScroll: true });
+}
+
+function closeChat() {
+  state.open = false;
+  live.chat.hidden = true;
+  live.fab.setAttribute('aria-expanded', 'false');
+  live.fab.focus({ preventScroll: true });       // put the keyboard back where it was
+}
+
+/* A random code such as "3f2a9c1e-...". crypto.randomUUID is built into browsers; the second line is a spare for old ones. */
+function makeSessionId() {
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  return 'c-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+}
+
+/* ---------- THE CALL TIMER ---------- */
+
+/* How many seconds are left. Before the first message the clock stands still at the full time. */
+function secondsLeft() {
+  if (!state.startedAt) return CONFIG.callSeconds;
+  return Math.max(0, CONFIG.callSeconds - (Date.now() - state.startedAt) / 1000);
+}
+
+/* Turn seconds into clock text: 187 becomes "3:07". */
+function clockText(seconds) {
+  const whole = Math.ceil(seconds);
+  return Math.floor(whole / 60) + ':' + String(whole % 60).padStart(2, '0');
+}
+
+/* Runs four times a second: updates the clock, the track line, the ring and the lights, and ends the call at 0:00. */
+function drawTimer() {
+  const left = secondsLeft();
+  liveRoot.style.setProperty('--left', (left / CONFIG.callSeconds).toFixed(4));   // the styles read this number
+  live.time.textContent = clockText(left);
+
+  const lastMinute = state.startedAt > 0 && left <= CONFIG.warnSeconds;
+  liveRoot.classList.toggle('is-warn', lastMinute);
+  liveRoot.classList.toggle('is-ended', state.ended);
+  live.status.hidden = !lastMinute;
+  live.status.textContent = state.ended ? 'Call ended' : 'Less than 1 minute left';
+
+  if (state.startedAt > 0 && left <= 0 && !state.ended) endCall();
+}
+
+/* Time is up: say goodbye once, then lock the typing box and the tap buttons. */
+function endCall() {
+  state.ended = true;
+  busy = false;
+  showTyping(false);
+  // Pick a goodbye line at random, but never the one this visitor got last time.
+  // The browser remembers the last pick in its small local store; if that store is blocked, any line may come.
+  let last = -1;
+  try { last = Number(localStorage.getItem('av-last-goodbye') ?? -1); } catch (err) { /* store not available: carry on */ }
+  let pick = Math.floor(Math.random() * CONFIG.endLines.length);       // a random whole number from 0 to 3
+  if (pick === last) pick = (pick + 1) % CONFIG.endLines.length;       // same as last time: take the next one
+  try { localStorage.setItem('av-last-goodbye', String(pick)); } catch (err) { /* store not available: carry on */ }
+  addMessage({ who: 'me', text: CONFIG.endLines[pick] });
+  lockIfEnded();
+  drawTimer();
+}
+
+function lockIfEnded() {
+  live.input.disabled = state.ended;
+  live.sendBtn.disabled = state.ended;
+  live.input.placeholder = state.ended ? 'Call ended' : 'Type your message';
+}
+
+/* ---------- SENDING A MESSAGE ---------- */
+async function send(text) {
+  text = String(text || '').trim().slice(0, CONFIG.maxChars);
+  if (!text || busy || state.ended) return;      // nothing typed, still waiting for the last answer, or the call is over
+  busy = true; live.sendBtn.disabled = true;
+  const thisChat = chatSerial;
+
+  if (!state.startedAt) state.startedAt = Date.now();   // the first message starts the clock
+  addMessage({ who: 'you', text });
+  live.input.value = ''; state.draft = '';
+  liveRoot.classList.remove('is-typing');
+  showTyping(true);
+
+  let reply;
+  try {
+    reply = CONFIG.endpoint ? await askAvatar(text) : await practiceReply(text);
+  } catch (err) {
+    // The real avatar could not be reached. Say so plainly and offer another way, never a blank screen.
+    reply = { text: "Sorry, I lost the connection for a moment. Please send that again, or message me on WhatsApp, +91 96677 53855." };
+  }
+
+  if (thisChat !== chatSerial || state.ended) return;   // the chat was restarted or the time ran out while we waited: drop this answer
+  showTyping(false);
+  addMessage({ who: 'me', text: reply.text, links: reply.links, quick: reply.quick });
+  busy = false; live.sendBtn.disabled = false;
+  live.input.focus({ preventScroll: true });
+}
+
+/* REAL MODE: knock on the Bubble door in n8n and wait for the answer.
+   We send two things (the chat's code and the visitor's text) and get one thing back: { output: "the answer" }. */
+async function askAvatar(text) {
+  const response = await fetch(CONFIG.endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sessionId: state.sessionId, chatInput: text }),
+  });
+  if (!response.ok) throw new Error('The avatar answered with status ' + response.status);
+  const data = await response.json();
+  return { text: data.output };
+}
+
+/* PRACTICE MODE: sample replies so the look and feel can be tested with no connection.
+   The lines are taken from drip_knowledge.md. The real avatar decides far better than these simple rules. */
+async function practiceReply(text) {
+  await new Promise((done) => setTimeout(done, 1600));          // a short wait, so the typing bars can be seen
+
+  // A phone number: 8 or more digits once spaces, dashes and + are removed.
+  if (/\d{8,}/.test(text.replace(/[\s\-+()]/g, ''))) {
+    return { text: "Perfect, that's saved! You'll get a personal reply from me on WhatsApp within a day, so keep an eye on your phone. Until then, what else are you curious about?" };
+  }
+
+  // The four tap buttons (matched by a key word in the message they send).
+  const t = text.toLowerCase();
+  if (t.includes('book')) {
+    return { text: "I play college festivals, clubs, corporate nights and megastage music festivals. Share the event type, city and date on WhatsApp, +91 96677 53855, and I'll reply personally within a day." };
+  }
+  if (t.includes('film')) {
+    return { text: "I write and direct AI films: brand ads, product and UGC videos, music videos, micro dramas and trailers. You can watch my latest work on my AI portfolio page.",
+             links: [{ label: 'Open my AI portfolio', href: 'https://soundofdrip.com/aiportfolio' }] };
+  }
+  if (t.includes('agent')) {
+    return { text: "I automate businesses with AI: a single task, a whole department, or your entire company. Tell me what eats your time, and I'll show you what can be automated." };
+  }
+
+  // The first short message with no question mark is treated as the visitor's name.
+  if (!state.named && text.length <= 30 && !text.includes('?') && text.split(/\s+/).length <= 3 && !t.includes('explor')) {
+    state.named = true;
+    const name = text.replace(/^(i am|i'm|my name is|mera naam)\s+/i, '').replace(/\s+hai$/i, '');
+    return { text: 'Great to meet you, ' + name + '! What can I help you with today: music, films, events or AI?', quick: true };
+  }
+
+  // Anything else: say honestly that this is practice.
+  return { text: 'Practice reply: the real avatar will answer this from the knowledge file once it is connected.' };
+}
+
+/* ---------- THE FOUR PREVIEW CARDS ---------- */
+const gallery = document.getElementById('gal');
+const SAMPLE = [                                                // the short chat shown inside every preview
+  { who: 'me',  text: CONFIG.greeting },
+  { who: 'you', text: 'Rahul' },
+  { who: 'me',  text: 'Great to meet you, Rahul! What can I help you with today: music, films, events or AI?', quick: true },
+];
+
+SHAPES.forEach((shape, index) => {
+  const card = document.createElement('article');
+  card.className = 'card';
+  card.dataset.card = shape.id;                                 // remembered so the card can be marked "in use"
+
+  const top = document.createElement('div');
+  top.className = 'card-top';
+  top.innerHTML = '<span class="card-n">' + (index + 1) + '</span><h2></h2><p></p>';
+  top.querySelector('h2').textContent = shape.name;
+  top.querySelector('p').textContent = shape.idea;
+
+  // The preview: the same bubble, in this shape, switched off ("inert") so it cannot be clicked or typed in.
+  // Its clock is frozen at 3:06 with the level meter moving, so the timer can be seen at work.
+  const stage = document.createElement('div');
+  stage.className = 'av pv is-busy';
+  stage.dataset.shape = shape.id;
+  stage.dataset.family = shape.family;
+  stage.setAttribute('aria-hidden', 'true');
+  stage.inert = true;
+  stage.style.setProperty('--left', '0.62');
+  const parts = buildBubble(stage, 'pv-' + shape.id);
+  parts.time.textContent = '3:06';
+  parts.practice.remove();
+  stage.insertBefore(parts.chat, parts.fab);                    // chat on top, launcher under it
+  for (const msg of SAMPLE) drawMessage(parts.log, msg, false, null);
+
+  const tryBtn = document.createElement('button');
+  tryBtn.className = 'try';
+  tryBtn.type = 'button';
+  tryBtn.addEventListener('click', () => { setShape(shape.id); if (!state.open) openChat(); });
+
+  card.append(top, stage, tryBtn);
+  gallery.appendChild(card);
+  parts.log.scrollTop = parts.log.scrollHeight;                // show the end of the sample chat, as a visitor would see it
+});
+
+/* Put one of the four shapes on the working bubble, and mark its card. */
+function setShape(id) {
+  state.shape = id;
+  liveRoot.dataset.shape = id;
+  liveRoot.dataset.family = SHAPES.find((shape) => shape.id === id).family;   // "round" shapes share one set of styles
+  for (const card of gallery.children) {
+    const on = card.dataset.card === id;
+    card.classList.toggle('on', on);
+    card.querySelector('.try').textContent = 'Open the working chat';
+  }
+}
+
+/* ---------- WIRING THE BUTTONS ---------- */
+live.fab.addEventListener('click', () => (state.open ? closeChat() : openChat()));
+live.x.addEventListener('click', closeChat);
+live.form.addEventListener('submit', (event) => { event.preventDefault(); send(live.input.value); });   // Enter or the send button
+live.input.addEventListener('input', () => {
+  state.draft = live.input.value;
+  liveRoot.classList.toggle('is-typing', live.input.value.length > 0);    // the crossfader slides to YOU while the visitor is typing
+});
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && state.open) closeChat(); });
+
+/* Test tool 1: pretend the call started 4 minutes 40 seconds ago, so only 20 seconds are left. */
+document.getElementById('tool-jump').addEventListener('click', () => {
+  if (state.ended) return;
+  if (!state.open) openChat();
+  state.startedAt = Date.now() - (CONFIG.callSeconds - 20) * 1000;
+  drawTimer();
+});
+
+/* Test tool 2: wipe the chat and the clock, keep the chosen shape. */
+document.getElementById('tool-reset').addEventListener('click', () => {
+  chatSerial += 1;
+  const keep = { shape: state.shape, open: state.open };
+  state = Object.assign(freshState(), keep);
+  busy = false;
+  showTyping(false);
+  lockIfEnded();
+  if (state.open) openChat(); else drawAll();
+  drawTimer();
+});
+
+/* ---------- STARTING UP ---------- */
+/* "saved" is what this page handed over just before a reload (only inside Claude, when a new version is made).
+   On the real site it is always empty, and the bubble simply starts closed. */
+function start(saved) {
+  if (saved && Array.isArray(saved.messages)) state = Object.assign(state, saved);
+  if (!SHAPES.some((shape) => shape.id === state.shape)) state.shape = SHAPES[0].id;
+  live.practice.hidden = Boolean(CONFIG.endpoint);             // the "Practice mode" strip shows only in practice mode
+  setShape(state.shape);
+  lockIfEnded();
+  if (state.open) openChat();
+  drawTimer();
+  setInterval(drawTimer, 250);                                 // keep the clock moving
+}
+window.claude?.hot?.snapshot?.(() => state);
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>
