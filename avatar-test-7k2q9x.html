@@ -267,6 +267,22 @@
   [data-shape="pill"] .av-form input { flex-basis: 204px; }
 </style>
 
+<!-- ============ PHONES: STAY ABOVE THE KEYBOARD ============ -->
+<style>
+  /* The script sets two numbers on the bubble: --kb = how many pixels the keyboard covers at the bottom of the screen,
+     --vvh = the height of the part of the screen that is still visible. */
+  @media (max-width: 640px) {
+    .av-live .av-chat { bottom: calc(10px + var(--kb, 0px)); }                                   /* lift the chat by the keyboard's height */
+    /* While the keyboard is open there is little room. So the chat uses all the height that is left,
+       its ends become less round (so no text is cut off by the curve), and the jog wheel, knobs and mixer strip fold away. */
+    .av-live.is-kb .av-chat { height: min(470px, calc(var(--vvh, 100vh) - 20px)); border-radius: 40px; }
+    .av-live.is-kb .av-jog, .av-live.is-kb .av-mix { display: none; }
+    .av-live.is-kb .av-head { padding: 12px 0 8px; }
+    .av-live.is-kb .av-form { padding: 8px 0 12px; }
+    .av-live.is-kb .av-log { padding: 8px 14px; }
+  }
+</style>
+
 <!-- The working bubble is built here by the script below -->
 <div class="av av-live" id="av" data-shape="pill" data-family="round"></div>
 
@@ -446,7 +462,7 @@ function openChat() {
   if (!state.messages.length) state.messages.push({ who: 'me', text: CONFIG.greeting });
   drawAll();
   live.input.value = state.draft;
-  if (!state.ended) live.input.focus({ preventScroll: true });
+  if (!state.ended) focusTypingBox();
 }
 
 function closeChat() {
@@ -460,6 +476,38 @@ function closeChat() {
 function makeSessionId() {
   if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
   return 'c-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+}
+
+/* ---------- PHONES: STAY ABOVE THE KEYBOARD ---------- */
+/* On a phone the on-screen keyboard slides up over the page, and a window pinned to the bottom ends up behind it.
+   The browser can tell us how much of the page is still visible (it calls this the "visual viewport").
+   From that we work out how many pixels the keyboard covers, lift the chat by that much, and make it fit. */
+let tallestView = 0;                                            // the tallest visible height seen so far = the screen with no keyboard
+function fitToKeyboard() {
+  const view = window.visualViewport;
+  if (!view) return;                                            // very old browsers: leave the chat where it is
+  if (view.scale && view.scale > 1.05) return;                  // the visitor has pinch-zoomed the page: that is not a keyboard, change nothing
+  tallestView = Math.max(tallestView, view.height);
+  const covered = Math.max(0, window.innerHeight - view.height - view.offsetTop);   // pixels hidden at the bottom of the page
+  // Two kinds of phone browser: some keep the page's size and cover part of it (covered > 0);
+  // others shrink the whole page (covered = 0, but the visible height drops a lot). Either way a keyboard is far taller than 120 pixels.
+  const keyboardOpen = covered > 120 || view.height < tallestView - 120;
+  liveRoot.style.setProperty('--kb', (covered > 120 ? covered : 0) + 'px');
+  liveRoot.style.setProperty('--vvh', view.height + 'px');
+  liveRoot.classList.toggle('is-kb', keyboardOpen);
+  if (keyboardOpen) scrollDown();                               // keep the newest message in view
+}
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', fitToKeyboard);    // fires when the keyboard opens or closes
+  window.visualViewport.addEventListener('scroll', fitToKeyboard);
+}
+window.addEventListener('orientationchange', () => { tallestView = 0; });   // the phone was turned: forget the old screen height
+
+/* On a touch screen, putting the cursor in the typing box opens the keyboard. So on phones we never do that for the visitor:
+   they read the greeting first and tap the box when they want to type. On a laptop the cursor still goes there by itself. */
+const TOUCH_SCREEN = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+function focusTypingBox() {
+  if (!TOUCH_SCREEN) live.input.focus({ preventScroll: true });
 }
 
 /* ---------- THE CALL TIMER ---------- */
@@ -539,7 +587,7 @@ async function send(text) {
   showTyping(false);
   addMessage({ who: 'me', text: reply.text, links: reply.links, quick: reply.quick });
   busy = false; live.sendBtn.disabled = false;
-  live.input.focus({ preventScroll: true });
+  focusTypingBox();
 }
 
 /* REAL MODE: knock on the Bubble door in n8n and wait for the answer.
@@ -686,6 +734,7 @@ function start(saved) {
   lockIfEnded();
   if (state.open) openChat();
   drawTimer();
+  fitToKeyboard();
   setInterval(drawTimer, 250);                                 // keep the clock moving
 }
 window.claude?.hot?.snapshot?.(() => state);
