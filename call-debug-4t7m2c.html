@@ -103,12 +103,15 @@
     return id;
   }
 
-  let session = null, hangUpNow = false;
+  let session = null, hangUpNow = false, runNumber = 0;
   $('stop').addEventListener('click', () => { hangUpNow = true; });
 
   async function runTheCall() {
-    $('go').disabled = true; $('events').textContent = ''; $('live').textContent = ''; $('live').hidden = true;
+    // The notes of earlier tries are KEPT (a second try must not wipe the first try's evidence).
+    runNumber++;
+    $('go').disabled = true; $('live').textContent = ''; $('live').hidden = true;
     hangUpNow = false; session = null;
+    note('======== TRY ' + runNumber + ' ========');
     tally.sentThisSecond = 0; tally.loudThisSecond = 0; tally.sentInAll = 0; tally.loudestInAll = 0;
     let heardWords = 0, avatarLines = 0, scoreThisSecond = -1, highestScore = -1, scoresInAll = 0, mode = '?', status = '?', ended = '';
 
