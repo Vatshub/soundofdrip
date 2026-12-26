@@ -34,12 +34,13 @@
   <h1>Microphone check</h1>
   <p class="note"><b>This page spends nothing.</b> It does not call ElevenLabs or the avatar's brain, and your voice is sent nowhere. It opens the microphone in the same steps a call does, and shows whether sound arrives.</p>
 
-  <!-- Five switches. As they stand = exactly like a real call. Changing one shows whether that step is the culprit. -->
+  <!-- Six switches. As they stand = exactly like a real call. Changing one shows whether that step is the culprit. -->
   <label><input type="checkbox" id="optAsk" checked> Ask for the microphone first, then let go (as the bubble does)</label>
   <label><input type="checkbox" id="optKeep"> ...but KEEP that first microphone open until the end (a possible fix)</label>
   <label><input type="checkbox" id="optWait" checked> Wait 3 seconds on Android (as the ElevenLabs kit does)</label>
   <label><input type="checkbox" id="optTone" checked> Play a 6-second tone (stands in for the spoken greeting)</label>
   <label><input type="checkbox" id="optOrder" checked> Start the tone BEFORE the kit closes its first microphone (the order of a real call)</label>
+  <label><input type="checkbox" id="optWake"> If the microphone's sound engine falls asleep, WAKE it up (a possible fix)</label>
 
   <button id="go" type="button">START CHECK</button>
   <ol id="steps"></ol>
@@ -148,7 +149,15 @@ async function runTheCheck() {
     track.addEventListener('mute', () => note('the microphone went SILENT (mute)'));
     track.addEventListener('unmute', () => note('the microphone came back (unmute)'));
     track.addEventListener('ended', () => note('the microphone was CLOSED by the phone (ended)'));
-    input.context.addEventListener('statechange', () => note('microphone sound engine is now: ' + input.context.state));
+    // The possible fix: the phone puts the microphone's sound engine to sleep ("suspended") a moment after the kit
+    // closes its first microphone (seen on 26 Dec, 20:16). The kit wakes its LOUDSPEAKER engine by itself, but not this one.
+    let watching = true, wakeUps = 0;
+    const wakeIfAsleep = () => {
+      if (!watching || !$('optWake').checked || input.context.state !== 'suspended') return;
+      wakeUps++; note('waking the microphone sound engine (try ' + wakeUps + ')');
+      input.context.resume().then(() => note('wake-up answered: engine is ' + input.context.state), (problem) => note('wake-up FAILED: ' + (problem && problem.name)));
+    };
+    input.context.addEventListener('statechange', () => { note('microphone sound engine is now: ' + input.context.state); wakeIfAsleep(); });
     output.context.addEventListener('statechange', () => note('loudspeaker sound engine is now: ' + output.context.state));
     document.addEventListener('visibilitychange', () => note('this page is now ' + document.visibilityState));
     const settings = track.getSettings ? track.getSettings() : {};
@@ -175,7 +184,9 @@ async function runTheCheck() {
       $('live').textContent += String(second).padStart(3) + String(packetsThisSecond).padStart(5) + '  ' + loudestThisSecond.toFixed(3) + '  ' +
         String(input.context.state).padEnd(7) + ' ' + (track.readyState === 'live' ? (track.muted ? 'SILENT' : 'open') : 'CLOSED') + (toneIsOver ? '' : ' tone') + '\n';
       packetsThisSecond = 0; loudestThisSecond = 0;
+      wakeIfAsleep();      // asked again every second, in case the first wake-up did not hold
     }
+    watching = false;
 
     // ---- The result, in one line. ----
     const perSecond = Math.round(packetsInAll / WATCH_SECONDS);

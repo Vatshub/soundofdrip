@@ -32,10 +32,11 @@
   <h1>Call debug</h1>
   <p class="note"><b>This is a REAL call.</b> It uses one of the day's conversations and ElevenLabs credits (about 200 for 30 seconds). It hangs up by itself after 30 seconds.</p>
 
-  <!-- Four switches. As they stand = exactly what the bubble does. -->
+  <!-- Five switches. As they stand = exactly what the bubble does. -->
   <label><input type="checkbox" id="optAsk" checked> Ask for the microphone first, then let go (as the bubble does)</label>
   <label><input type="checkbox" id="optKeep"> ...but KEEP that first microphone open during the call (a possible fix)</label>
   <label><input type="checkbox" id="optWait" checked> Wait 3 seconds on Android (as the ElevenLabs kit does)</label>
+  <label><input type="checkbox" id="optWake"> If the microphone's sound engine falls asleep, WAKE it up (a possible fix)</label>
   <label><input type="checkbox" id="optQuiet"> Turn the avatar's voice down to zero (a test: does the phone's loudspeaker silence the microphone?)</label>
 
   <button id="go" type="button">START REAL CALL</button>
@@ -116,6 +117,7 @@
     hangUpNow = false; session = null; bubbleMic = null;
     note('======== TRY ' + runNumber + ' ========');
     tally.sentThisSecond = 0; tally.loudThisSecond = 0; tally.sentInAll = 0; tally.loudestInAll = 0;
+    let wakeIfAsleep = () => {};
     let heardWords = 0, avatarLines = 0, scoreThisSecond = -1, highestScore = -1, scoresInAll = 0, mode = '?', status = '?', ended = '';
 
     try {
@@ -181,7 +183,14 @@
       // The kit's own microphone pipe: its sound engine and its microphone. Anything that happens to them is written down.
       let engine = null, micTrack = null;
       try { engine = session.input.context; micTrack = session.input.inputStream.getAudioTracks()[0]; } catch (_) { note('the kit\'s microphone pipe cannot be looked into'); }
-      if (engine) engine.addEventListener('statechange', () => note('microphone sound engine is now: ' + engine.state));
+      // The possible fix: wake the microphone's sound engine whenever the phone puts it to sleep ("suspended").
+      let wakeUps = 0;
+      wakeIfAsleep = () => {
+        if (!session || !engine || !$('optWake').checked || engine.state !== 'suspended') return;
+        wakeUps++; note('waking the microphone sound engine (try ' + wakeUps + ')');
+        engine.resume().then(() => note('wake-up answered: engine is ' + engine.state), (problem) => note('wake-up FAILED: ' + (problem && problem.name)));
+      };
+      if (engine) engine.addEventListener('statechange', () => { note('microphone sound engine is now: ' + engine.state); wakeIfAsleep(); });
       if (micTrack) {
         micTrack.addEventListener('mute', () => note('the microphone went SILENT (mute)'));
         micTrack.addEventListener('unmute', () => note('the microphone came back (unmute)'));
@@ -201,6 +210,7 @@
           (scoreThisSecond < 0 ? '  - ' : scoreThisSecond.toFixed(2)) + '  ' + String(engine ? engine.state : '?').padEnd(7) + ' ' +
           (micTrack ? (micTrack.readyState === 'live' ? (micTrack.muted ? 'SILENT' : 'open') : 'CLOSED') : '?') + (mode === 'speaking' ? ' S' : '') + '\n';
         tally.sentThisSecond = 0; tally.loudThisSecond = 0; scoreThisSecond = -1;
+        wakeIfAsleep();      // asked again every second, in case the first wake-up did not hold
       }
 
       // ---- The result, in one line. ----
