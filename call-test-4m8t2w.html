@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Hidden page: search engines are told not to list it and not to follow its links. -->
+<meta name="robots" content="noindex, nofollow">
+<title>Avatar call test</title>
+<style>
+  /* A plain, dark page. It is a test bench, not the real bubble. */
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #0b0d12; color: #e8eaf0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  h2 { font-size: 15px; margin: 28px 0 8px; color: #9aa3b5; font-weight: 600; }
+  .note { margin: 0 0 20px; color: #9aa3b5; font-size: 14px; }
+  .row { display: flex; gap: 12px; margin-bottom: 22px; }
+  button { font: inherit; font-weight: 600; padding: 12px 22px; border-radius: 10px; border: 1px solid #2a3040; background: #171b26; color: #e8eaf0; cursor: pointer; }
+  #callBtn { background: #40e0c4; color: #06110f; border-color: #40e0c4; }
+  #hangBtn { background: #e8243a; color: #fff; border-color: #e8243a; }
+  button:disabled { opacity: .35; cursor: not-allowed; }
+  button:focus-visible { outline: 3px solid #50a0ff; outline-offset: 2px; }
+  dl { display: grid; grid-template-columns: 170px 1fr; gap: 6px 14px; margin: 0; }
+  dt { color: #9aa3b5; font-size: 14px; }
+  dd { margin: 0; overflow-wrap: anywhere; }
+  #status { font-weight: 600; }
+  ol { margin: 0; padding-left: 22px; font-size: 14px; }
+  ol:empty::before { content: "Nothing yet."; color: #5c6477; margin-left: -22px; }
+  li { margin-bottom: 4px; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Avatar call test</h1>
+  <p class="note">Private test page. Each press of Call uses one of the day's calls and some ElevenLabs minutes. The call ends when you press Hang up, close this tab, or the time runs out.</p>
+
+  <div class="row">
+    <button id="callBtn" type="button">Call</button>
+    <button id="hangBtn" type="button" disabled>Hang up</button>
+  </div>
+
+  <dl>
+    <dt>Status</dt><dd id="status" aria-live="polite">Ready</dd>
+    <dt>Time left</dt><dd id="timeLeft">-</dd>
+    <dt>The avatar is</dt><dd id="mode">-</dd>
+    <dt>Chat code</dt><dd id="chatCode">-</dd>
+    <dt>ElevenLabs call ID</dt><dd id="convId">-</dd>
+    <dt>Browser code</dt><dd id="visitor">-</dd>
+  </dl>
+
+  <h2>What was said</h2>
+  <ol id="said"></ol>
+
+  <h2>What happened, step by step</h2>
+  <ol id="events"></ol>
+</main>
+
+<!--
+  ElevenLabs' own browser kit (@elevenlabs/client), version 1.45.0, fixed so it cannot change under us.
+  "integrity" is the file's fingerprint: if the file that arrives differs by one byte, the browser
+  refuses to run it, and the page says the kit did not load.
+-->
+<script src="https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.45.0/dist/lib.iife.js"
+        integrity="sha384-NT3QnUoaYaYDhUzlUem07239vT+Ad76NSJ6KpKcI125vmAW0VNO8+RsanI6U3PvY"
+        crossorigin="anonymous"></script>
+
+<script>
+// =====================================================================================
+// AVATAR CALL TEST - the smallest page that can make one real voice call.
+// =====================================================================================
+// The journey of one press of Call:
+//   1. Is the ElevenLabs kit loaded?                    (if not: stop, nothing was asked)
+//   2. May this page use the microphone?                (if not: stop, no call was used)
+//   3. Knock on the brain's start-call door: "may this visitor call?"
+//        refused -> show the fixed line the brain sent, stop
+//        allowed -> the brain sends an entry ticket, a chat code and the seconds allowed
+//   4. Check the brain's answer has the right shape.    (if not: stop)
+//   5. Open the call at ElevenLabs with the ticket. The chat code and the browser code
+//      travel with it, so ElevenLabs can show them to the brain's voice door.
+//   6. Count the seconds down. At zero this page ends the call itself.
+// Golden rule ("fail closed"): if anything is odd, no call is opened.
+// The entry ticket is never shown on the page and never written to the logs.
+// =====================================================================================
+
+// SETTINGS - every value that might need changing lives here.
+const CONFIG = {
+  // The brain (the Supabase Edge Function). The start-call door is this address + "/start-call".
+  brain: 'https://uamglvcvrrgawblkwmgx.supabase.co/functions/v1/avatar-brain',
+  // The name under which this browser keeps its own code (the "visitor ID").
+  visitorKey: 'sod_visitor_id',
+  // What a real chat code for a call looks like: voice-<20 letters>-<20 letters>.
+  chatCodeShape: /^voice-[0-9a-f]{20}-[0-9a-f]{20}$/,
+};
+
+// THE CALL TEST ITSELF.
+// Everything it needs from the outside world (the network, the microphone, the ElevenLabs
+// kit, the screen, the clock) is handed in as "deps". On the real page these are the real
+// things; in the dry run they are fakes, so mistakes can be planted on purpose.
+function createCallTest(deps) {
+  const { fetchFn, getKit, askForMic, store, ui, clock, randomHex } = deps;
+
+  let phase = 'ready';       // ready -> starting -> live -> ready again
+  let conversation = null;   // the open call, while there is one
+  let stopTimer = null;      // stops the countdown
+  let ticket = '';           // the entry ticket; kept only to scrub it out of any error text
+  let attempt = 0;           // counts presses of Call, so a late answer from an old attempt is ignored
+
+  // This browser's own code. Made once, then kept, so the brain can count 2 calls a day.
+  function visitorId() {
+    let id = '';
+    try { id = String(store.get(CONFIG.visitorKey) || ''); } catch (_) { /* storage is blocked */ }
+    if (!/^[A-Za-z0-9_-]{6,64}$/.test(id)) {
+      id = 'v-' + randomHex(20);
+      try { store.set(CONFIG.visitorKey, id); } catch (_) { /* keep it for this visit only */ }
+    }
+    return id;
+  }
+  const myVisitorId = visitorId();
+  ui.set('visitor', myVisitorId);
+
+  // Remove the entry ticket (or anything that looks like one) from a text before showing it.
+  function clean(text) {
+    let safe = String(text == null ? '' : text);
+    if (ticket) safe = safe.split(ticket).join('(ticket hidden)');
+    return safe.replace(/wss?:\/\/\S+/g, '(ticket hidden)').slice(0, 300);
+  }
+
+  function note(text) { ui.addEvent(clean(text)); }
+
+  // End the attempt: show why, stop the clock, close the call if one is open.
+  async function finish(statusText) {
+    phase = 'ready';
+    if (stopTimer) { stopTimer(); stopTimer = null; }
+    ui.set('status', clean(statusText));
+    ui.set('mode', '-');
+    ui.buttons(true, false);
+    note(statusText);
+    const open = conversation;
+    conversation = null;   // set to "none" first, so the call can never be ended twice
+    if (open) { try { await open.endSession(); } catch (_) { /* it was already closed */ } }
+  }
+
+  // Step 6: count down from the seconds the brain allowed.
+  function startCountdown(seconds) {
+    const endsAt = clock.now() + seconds * 1000;
+    const show = () => {
+      const left = Math.max(0, Math.ceil((endsAt - clock.now()) / 1000));
+      ui.set('timeLeft', left + ' s');
+      if (left <= 0 && (phase === 'starting' || phase === 'live')) finish('Time is up. This page ended the call.');
+    };
+    show();
+    stopTimer = clock.every(show, 1000);
+  }
+
+  // ONE PRESS OF CALL.
+  async function call() {
+    if (phase !== 'ready') return;   // a second press while a call is starting or live does nothing
+    phase = 'starting';
+    const thisAttempt = ++attempt;
+    const stillThisAttempt = () => attempt === thisAttempt;
+    ticket = '';
+    ui.buttons(false, false);
+    ui.clear();
+    ui.set('timeLeft', '-'); ui.set('mode', '-'); ui.set('chatCode', '-'); ui.set('convId', '-');
+
+    // ---- Step 1. The ElevenLabs kit. ----
+    const Conversation = getKit();
+    if (!Conversation || typeof Conversation.startSession !== 'function') {
+      return finish('The ElevenLabs kit did not load. Nothing was asked and no call was used.');
+    }
+
+    // ---- Step 2. The microphone, BEFORE the knock, so a "no" here costs nothing. ----
+    ui.set('status', 'Asking for the microphone...');
+    let micAllowed = false;
+    try { micAllowed = (await askForMic()) === true; } catch (_) { micAllowed = false; }
+    if (!stillThisAttempt() || phase !== 'starting') return;   // the tab was closed while the question was open
+    if (!micAllowed) return finish('The microphone is blocked. Nothing was asked and no call was used.');
+
+    // ---- Step 3. Knock on the start-call door. ----
+    ui.set('status', 'Asking the brain: may this visitor call?');
+    let reply = null;
+    try {
+      const response = await fetchFn(CONFIG.brain + '/start-call', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ visitorId: myVisitorId }),
+      });
+      reply = await response.json();
+    } catch (_) {
+      if (!stillThisAttempt() || phase !== 'starting') return;
+      return finish('Could not reach the brain, or its answer was not readable. No call was opened.');
+    }
+
+    if (!stillThisAttempt() || phase !== 'starting') return;   // the tab was closed while waiting: open nothing
+
+    // Only a clear "allowed: true" lets the call go on. Anything else is a refusal.
+    if (!reply || reply.allowed !== true) {
+      if (reply && typeof reply.output === 'string') ui.addSaid('Brain', clean(reply.output));
+      return finish('The brain refused the call' + (reply && reply.line ? ' (fixed line ' + Number(reply.line) + ')' : '') + '. No call was opened.');
+    }
+
+    // ---- Step 4. Is the answer in the right shape? ----
+    const chatCode = String(reply.chat_code || '');
+    const seconds = Number(reply.seconds_left);
+    const ticketLooksRight = typeof reply.signed_url === 'string' && reply.signed_url.startsWith('wss://');
+    if (!ticketLooksRight || !CONFIG.chatCodeShape.test(chatCode) || !(seconds > 0)) {
+      return finish('The brain said yes, but its answer was not in the expected shape. No call was opened. One of today\'s calls was used.');
+    }
+    ticket = reply.signed_url;
+    ui.set('chatCode', chatCode);
+    note('The brain allowed the call: ' + seconds + ' seconds.');
+    startCountdown(seconds);   // the brain's clock started when it said yes, so ours starts now too
+
+    // ---- Step 5. Open the call at ElevenLabs. ----
+    ui.set('status', 'Connecting to ElevenLabs...');
+    let opened = null;
+    try {
+      opened = await Conversation.startSession({
+        signedUrl: ticket,              // the entry ticket: this agent is private
+        connectionType: 'websocket',    // a signed URL is a websocket ticket
+        // These two travel to ElevenLabs, which shows them to the brain's voice door as
+        // the request headers x-chat-code and x-visitor-id.
+        dynamicVariables: { chat_code: chatCode, visitor_id: myVisitorId },
+        onConnect: (info) => { if (!stillThisAttempt()) return; ui.set('convId', clean(info && info.conversationId)); note('Connected.'); },
+        onDisconnect: (details) => {
+          if (!stillThisAttempt()) return;   // an old call closing must not end a new one
+          const d = details || {};
+          const why = 'Ended by: ' + (d.reason || 'unknown')
+            + (d.closeCode ? ', code ' + d.closeCode : '')
+            + (d.closeReason ? ', "' + d.closeReason + '"' : '')
+            + (d.message ? ', ' + d.message : '');
+          if (phase === 'starting' || phase === 'live') finish('The call ended. ' + why);
+          else note(why);
+        },
+        onError: (message) => { if (stillThisAttempt()) note('ElevenLabs reported a problem: ' + message); },
+        onMessage: (said) => {
+          if (!stillThisAttempt()) return;
+          const fromCaller = said && (said.role === 'user' || said.source === 'user');
+          ui.addSaid(fromCaller ? 'Caller' : 'Avatar', clean(said && said.message));
+        },
+        onModeChange: (now) => { if (stillThisAttempt() && phase !== 'ready') ui.set('mode', now && now.mode === 'speaking' ? 'speaking' : 'listening'); },
+        onStatusChange: (now) => { if (stillThisAttempt()) note('Connection: ' + (now && now.status)); },
+      });
+    } catch (problem) {
+      if (!stillThisAttempt() || phase !== 'starting') return;   // this attempt was already ended
+      return finish('ElevenLabs did not open the call (' + ((problem && problem.name) || 'error') + '). One of today\'s calls was used.');
+    }
+
+    // If the time ran out or the call was closed while it was still connecting, close it now.
+    if (!stillThisAttempt() || phase !== 'starting') {
+      try { await opened.endSession(); } catch (_) { /* already closed */ }
+      return;
+    }
+    conversation = opened;
+    phase = 'live';
+    ui.set('status', 'On the call. Speak now.');
+    ui.buttons(false, true);
+  }
+
+  // The Hang up button, and closing the tab.
+  async function hangUp() {
+    if (phase !== 'live' && phase !== 'starting') return;
+    await finish('You hung up.');
+  }
+
+  return { call, hangUp, visitorId: () => myVisitorId, phase: () => phase };
+}
+
+// THE REAL PAGE - connect the test to the real network, microphone, kit and screen.
+// (In the dry run there is no page, so this part does not run there.)
+if (typeof document !== 'undefined') {
+  const byId = (id) => document.getElementById(id);
+  const addLine = (listId, text) => { const li = document.createElement('li'); li.textContent = text; byId(listId).appendChild(li); };
+  const timeNow = () => new Date().toLocaleTimeString('en-GB', { hour12: false });
+
+  const test = createCallTest({
+    fetchFn: (url, options) => fetch(url, options),
+    // The kit puts itself on the page as "ElevenLabsClient". If it was blocked, this is null.
+    getKit: () => (typeof ElevenLabsClient !== 'undefined' && ElevenLabsClient ? ElevenLabsClient.Conversation : null),
+    // Ask once for the microphone, then let go of it; the kit opens its own when the call starts.
+    askForMic: async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach((track) => track.stop());
+        return true;
+      } catch (_) { return false; }
+    },
+    store: { get: (key) => localStorage.getItem(key), set: (key, value) => localStorage.setItem(key, value) },
+    ui: {
+      set: (id, text) => { byId(id).textContent = text; },           // textContent: shown as plain text, never run as code
+      addSaid: (who, text) => addLine('said', who + ': ' + text),
+      addEvent: (text) => addLine('events', timeNow() + '  ' + text),
+      clear: () => { byId('said').textContent = ''; byId('events').textContent = ''; },
+      buttons: (callOn, hangOn) => { byId('callBtn').disabled = !callOn; byId('hangBtn').disabled = !hangOn; },
+    },
+    clock: { now: () => Date.now(), every: (job, ms) => { const id = setInterval(job, ms); return () => clearInterval(id); } },
+    randomHex: (length) => Array.from(crypto.getRandomValues(new Uint8Array(length / 2)), (byte) => byte.toString(16).padStart(2, '0')).join(''),
+  });
+
+  byId('callBtn').addEventListener('click', () => { test.call(); });
+  byId('hangBtn').addEventListener('click', () => { test.hangUp(); });
+  // Closing or leaving the tab ends the call, so the ElevenLabs meter stops.
+  window.addEventListener('pagehide', () => { test.hangUp(); });
+}
+</script>
+</body>
+</html>
