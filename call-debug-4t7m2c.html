@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Hidden page: search engines are told not to list it and not to follow its links. -->
+<meta name="robots" content="noindex, nofollow">
+<title>Call debug</title>
+<style>
+  /* A plain, dark page with big text, so a phone screenshot is easy to read. */
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #04060a; color: #f2f2f5; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 620px; padding: 0 16px 60px; }
+  h1 { font-size: 22px; margin: 18px 0 8px; }
+  p { color: #a7a9b4; margin: 8px 0; }
+  .note { border: 1px solid rgba(255,170,80,.45); background: rgba(255,170,80,.08); border-radius: 14px; padding: 10px 14px; color: #f2f2f5; }
+  label { display: block; margin: 6px 0; color: #c9cbd6; }
+  button { font: inherit; font-weight: 700; padding: 12px 22px; margin: 10px 8px 10px 0; border-radius: 999px; border: 0; background: #3ddc97; color: #04060a; }
+  button.stop { background: #ff6b7a; }
+  button:disabled { background: #33363f; color: #8a8d99; }
+  /* The message box stays stuck to the top of the screen, so it is always in view. */
+  #verdict { position: sticky; top: 0; z-index: 2; font-size: 18px; font-weight: 700; margin: 0 -16px; padding: 12px 16px; background: #14171f; border-bottom: 1px solid #2a2e3a; }
+  #verdict.good { background: #0f3a28; color: #7dffb0; }
+  #verdict.bad { background: #3a1016; color: #ff9aa5; }
+  #verdict.live { background: #10243f; color: #9cc8ff; }
+  pre { font: 13px/1.35 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-word; background: #0b0e14; border-radius: 10px; padding: 8px 10px; margin: 8px 0; color: #dfe1ea; }
+</style>
+</head>
+<body>
+<div id="verdict">Press START REAL CALL. After the greeting, say your name a few times.</div>
+<main>
+  <h1>Call debug</h1>
+  <p class="note"><b>This is a REAL call.</b> It uses one of the day's conversations and ElevenLabs credits (about 200 for 30 seconds). It hangs up by itself after 30 seconds.</p>
+
+  <!-- Three switches. As they stand = exactly what the bubble does. -->
+  <label><input type="checkbox" id="optAsk" checked> Ask for the microphone first, then let go (as the bubble does)</label>
+  <label><input type="checkbox" id="optWait" checked> Wait 3 seconds on Android (as the ElevenLabs kit does)</label>
+  <label><input type="checkbox" id="optQuiet"> Turn the avatar's voice down to zero (a test: does the phone's loudspeaker silence the microphone?)</label>
+
+  <button id="go" type="button">START REAL CALL</button>
+  <button id="stop" type="button" class="stop" disabled>HANG UP</button>
+  <pre id="live" hidden></pre>
+  <pre id="events" hidden></pre>
+</main>
+
+<!-- The ElevenLabs kit: the same file, version and fingerprint as the bubble uses. -->
+<script src="https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.45.0/dist/lib.iife.js" integrity="sha384-NT3QnUoaYaYDhUzlUem07239vT+Ad76NSJ6KpKcI125vmAW0VNO8+RsanI6U3PvY" crossorigin="anonymous"></script>
+<script>
+// =====================================================================================
+// CALL DEBUG - a test bench, not part of the avatar.
+// On an Android phone the avatar speaks but never hears the caller (26 Dec). This page
+// makes a real call the same way the bubble does (microphone, then the brain's start-call
+// door, then ElevenLabs over a websocket) and writes one line a second:
+//   sent      how many sound packets the phone SENT to ElevenLabs in that second
+//   loud      how loud the sound INSIDE those packets was (0.000 = pure silence)
+//   mic       how loud the microphone was, measured before the packets are made
+//   EL hears  ElevenLabs' own "is somebody speaking?" score for what it received (0 to 1)
+// So one call shows WHERE the caller's voice gets lost.
+// =====================================================================================
+(function () {
+  const BRAIN = 'https://uamglvcvrrgawblkwmgx.supabase.co/functions/v1/avatar-brain';   // the same brain as the bubble
+  const VISITOR_KEY = 'sod_visitor_id', TESTER_KEY = 'sod_tester_code';                   // the same names as the bubble
+  const MAX_SECONDS = 30;                                                                 // the call hangs up by itself after this long
+
+  const $ = (id) => document.getElementById(id);
+  const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+  const clock = () => (performance.now() / 1000).toFixed(1);
+  // Never show the entry ticket: anything that looks like one is cut out before it is written.
+  const scrub = (text) => String(text).replace(/wss?:\/\/\S+/g, '[ticket hidden]').replace(/conversation_signature=\S+/g, '[hidden]');
+  function note(text) { const box = $('events'); box.hidden = false; box.textContent += clock() + 's  ' + scrub(text) + '\n'; }
+  function verdict(text, kind) { $('verdict').textContent = text; $('verdict').className = kind || ''; }
+
+  // ---- Count what really leaves the phone. Every message the page sends over a websocket passes here first. ----
+  const tally = { sentThisSecond: 0, loudThisSecond: 0, sentInAll: 0, loudestInAll: 0 };
+  const realSend = WebSocket.prototype.send;
+  WebSocket.prototype.send = function (data) {
+    try {
+      if (typeof data === 'string' && data.indexOf('"user_audio_chunk"') !== -1) {
+        const packet = JSON.parse(data).user_audio_chunk;          // the sound, written as text ("base64")
+        const bytes = atob(packet);                                 // back to raw bytes
+        let sum = 0; const count = bytes.length >> 1;
+        for (let i = 0; i < count; i++) {                           // each sample is a 16-bit number
+          let sample = bytes.charCodeAt(2 * i) | (bytes.charCodeAt(2 * i + 1) << 8);
+          if (sample > 32767) sample -= 65536;
+          sum += sample * sample;
+        }
+        const loud = count ? Math.sqrt(sum / count) / 32768 : 0;    // 0 = silence, 1 = as loud as it can be
+        tally.sentThisSecond++; tally.sentInAll++;
+        tally.loudThisSecond = Math.max(tally.loudThisSecond, loud); tally.loudestInAll = Math.max(tally.loudestInAll, loud);
+      }
+    } catch (_) { /* counting must never break the call */ }
+    return realSend.apply(this, arguments);
+  };
+
+  // The browser's code, as the bubble keeps it (made once, then reused).
+  function visitorId() {
+    let id = '';
+    try { id = String(localStorage.getItem(VISITOR_KEY) || ''); } catch (_) {}
+    if (!/^[A-Za-z0-9_-]{6,64}$/.test(id)) {
+      id = 'v-' + Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => b.toString(16).padStart(2, '0')).join('');
+      try { localStorage.setItem(VISITOR_KEY, id); } catch (_) {}
+    }
+    return id;
+  }
+
+  let session = null, hangUpNow = false;
+  $('stop').addEventListener('click', () => { hangUpNow = true; });
+
+  async function runTheCall() {
+    $('go').disabled = true; $('events').textContent = ''; $('live').textContent = ''; $('live').hidden = true;
+    hangUpNow = false; session = null;
+    tally.sentThisSecond = 0; tally.loudThisSecond = 0; tally.sentInAll = 0; tally.loudestInAll = 0;
+    let heardWords = 0, avatarLines = 0, scoreThisSecond = -1, highestScore = -1, scoresInAll = 0, mode = '?', status = '?', ended = '';
+
+    try {
+      const Conversation = window.ElevenLabsClient && window.ElevenLabsClient.Conversation;
+      if (!Conversation) { verdict('RESULT 0: the ElevenLabs kit did not load. No call was made.', 'bad'); return; }
+      note('browser: ' + navigator.userAgent);
+
+      // ---- Step 1 (the bubble). Ask for the microphone, then let go of it at once. ----
+      if ($('optAsk').checked) {
+        verdict('Asking for the microphone ...', 'live');
+        try { const stream = await navigator.mediaDevices.getUserMedia({ audio: true }); stream.getTracks().forEach((t) => t.stop()); note('step 1: microphone allowed, then let go'); }
+        catch (problem) { verdict('RESULT 0: the microphone is blocked. No call was made.', 'bad'); note('microphone refused: ' + (problem && problem.name)); return; }
+      } else note('step 1: skipped (switched off)');
+
+      // ---- Step 2. Ask the brain "may this visitor call?". A refusal costs nothing. ----
+      verdict('Asking the brain ...', 'live');
+      const me = visitorId();
+      let tester = ''; try { tester = String(localStorage.getItem(TESTER_KEY) || '').trim().slice(0, 40); } catch (_) {}
+      let reply = null;
+      try {
+        const answer = await fetch(BRAIN + '/start-call', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(tester ? { visitorId: me, testerCode: tester } : { visitorId: me }) });
+        reply = await answer.json();
+      } catch (_) { verdict('RESULT 0: the brain could not be reached. No call was made.', 'bad'); return; }
+      if (!reply || reply.allowed !== true || typeof reply.signed_url !== 'string' || !reply.signed_url.startsWith('wss://') || typeof reply.chat_code !== 'string') {
+        verdict('RESULT 0: the brain refused the call. No call was made, nothing was spent.', 'bad');
+        note('the brain said: ' + (reply && reply.output ? reply.output : 'nothing readable') + (reply && reply.line ? ' (line ' + reply.line + ')' : ''));
+        return;
+      }
+      note('step 2: the brain allowed the call, chat code ' + reply.chat_code);
+
+      // ---- Step 3. Open the call at ElevenLabs, exactly as the bubble does, and listen to everything it reports. ----
+      verdict('Connecting the call ...', 'live');
+      const options = {
+        signedUrl: reply.signed_url,
+        connectionType: 'websocket',
+        dynamicVariables: { chat_code: reply.chat_code, visitor_id: me },
+        onConnect: (info) => note('connected, call id ' + (info && info.conversationId)),
+        onDisconnect: (details) => { ended = 'ended by ' + (details && details.reason) + (details && details.closeCode ? ', code ' + details.closeCode : ''); note('the call ' + ended + (details && details.message ? ' (' + details.message + ')' : '')); },
+        onError: (message) => note('ERROR from the kit: ' + message),
+        onStatusChange: (now) => { status = (now && now.status) || '?'; note('status: ' + status); },
+        onModeChange: (now) => { mode = (now && now.mode) || '?'; },
+        onMessage: (said) => {
+          const fromCaller = said && (said.role === 'user' || said.source === 'user');
+          if (fromCaller) heardWords++; else avatarLines++;
+          note((fromCaller ? 'ElevenLabs HEARD you say: ' : 'Avatar said: ') + String((said && said.message) || '').slice(0, 120));
+        },
+        onVadScore: (event) => { const score = Number(event && event.vadScore); if (score >= 0) { scoresInAll++; scoreThisSecond = Math.max(scoreThisSecond, score); highestScore = Math.max(highestScore, score); } },
+        onInterruption: () => note('ElevenLabs noticed you talking over the avatar'),
+        onConversationMetadata: (meta) => note('sound formats: ' + JSON.stringify({ agent_out: meta && meta.agent_output_audio_format, user_in: meta && meta.user_input_audio_format })),
+      };
+      // Switch 2 off = skip the kit's 3-second wait on Android.
+      if (!$('optWait').checked) options.connectionDelay = { default: 0, android: 0, ios: 0 };
+      try { session = await Conversation.startSession(options); }
+      catch (problem) { verdict('RESULT 0: ElevenLabs did not open the call.', 'bad'); note('startSession failed: ' + (problem && problem.name) + ' ' + (problem && problem.message)); return; }
+      // Switch 3 on = the avatar's voice is turned down to zero, so nothing comes out of the loudspeaker.
+      if ($('optQuiet').checked) { try { session.setVolume({ volume: 0 }); note('the avatar\'s voice is turned down to zero'); } catch (_) { note('could not turn the voice down'); } }
+      $('stop').disabled = false;
+
+      // ---- Step 4. One line a second, until 30 seconds have passed or HANG UP is pressed or the call ends. ----
+      $('live').hidden = false;
+      $('live').textContent = 'sec  sent   loud    mic    EL hears  avatar\n';
+      for (let second = 1; second <= MAX_SECONDS && !hangUpNow && !ended; second++) {
+        verdict('ON THE CALL: say your name, a few times (' + (MAX_SECONDS - second + 1) + ' s left)', 'live');
+        await sleep(1000);
+        let mic = 0; try { mic = Number(session.getInputVolume()) || 0; } catch (_) {}
+        $('live').textContent += String(second).padStart(3) + String(tally.sentThisSecond).padStart(6) + '   ' + tally.loudThisSecond.toFixed(3) + '  ' + mic.toFixed(3) + '   ' +
+          (scoreThisSecond < 0 ? '  -   ' : scoreThisSecond.toFixed(2).padStart(5) + ' ') + '    ' + mode + '\n';
+        tally.sentThisSecond = 0; tally.loudThisSecond = 0; scoreThisSecond = -1;
+      }
+
+      // ---- The result, in one line. ----
+      const score = highestScore < 0 ? 'none received' : highestScore.toFixed(2);
+      if (heardWords > 0) verdict('RESULT 1: ElevenLabs HEARD you (' + heardWords + ' time' + (heardWords === 1 ? '' : 's') + '). The call works.', 'good');
+      else if (tally.sentInAll === 0) verdict('RESULT 2: the phone sent NO sound packets to ElevenLabs.', 'bad');
+      else if (tally.loudestInAll < 0.004) verdict('RESULT 3: the phone sent ' + tally.sentInAll + ' packets, but they hold SILENCE (loudest ' + tally.loudestInAll.toFixed(4) + '). ElevenLabs score: ' + score + '.', 'bad');
+      else verdict('RESULT 4: the phone sent real sound (loudest ' + tally.loudestInAll.toFixed(3) + '), but ElevenLabs heard no words. Its highest score: ' + score + '.', 'bad');
+      note('totals: ' + tally.sentInAll + ' packets sent, loudest ' + tally.loudestInAll.toFixed(4) + ', ElevenLabs scores received ' + scoresInAll + ', avatar lines ' + avatarLines + ', your lines heard ' + heardWords);
+    } finally {
+      // Always hang up, so the ElevenLabs meter stops.
+      try { if (session) await session.endSession(); } catch (_) {}
+      session = null;
+      $('stop').disabled = true; $('go').disabled = false; $('go').textContent = 'CALL AGAIN';
+    }
+  }
+  $('go').addEventListener('click', runTheCall);
+  // Leaving the page also hangs up.
+  window.addEventListener('pagehide', () => { hangUpNow = true; try { if (session) session.endSession(); } catch (_) {} });
+})();
+</script>
+</body>
+</html>
