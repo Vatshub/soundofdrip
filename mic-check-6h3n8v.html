@@ -10,14 +10,16 @@
   /* A plain, dark page, like the avatar test page. Big text, so a phone screenshot is easy to read. */
   :root { color-scheme: dark; }
   body { margin: 0; background: #04060a; color: #f2f2f5; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { max-width: 620px; padding: 22px 16px 60px; }
+  main { max-width: 620px; padding: 6px 16px 60px; }
   h1 { font-size: 22px; margin: 0 0 8px; }
   p { color: #a7a9b4; margin: 8px 0; }
   .note { border: 1px solid rgba(80,160,255,.35); background: rgba(80,160,255,.08); border-radius: 14px; padding: 10px 14px; color: #f2f2f5; }
   label { display: block; margin: 6px 0; color: #c9cbd6; }
   button { font: inherit; font-weight: 700; padding: 12px 22px; margin: 12px 0; border-radius: 999px; border: 0; background: #3ddc97; color: #04060a; }
   button:disabled { background: #33363f; color: #8a8d99; }
-  #verdict { font-size: 19px; font-weight: 700; margin: 10px 0; padding: 10px 14px; border-radius: 14px; background: #14171f; }
+  /* The message box stays stuck to the top of the screen, so SPEAK NOW is always in view. */
+  #verdict { position: sticky; top: 0; z-index: 2; font-size: 18px; font-weight: 700; padding: 12px 16px; background: #14171f; border-bottom: 1px solid #2a2e3a; }
+  #verdict.live { background: #10243f; color: #9cc8ff; }
   #verdict.good { background: #0f3a28; color: #7dffb0; }
   #verdict.bad { background: #3a1016; color: #ff9aa5; }
   ol { padding-left: 22px; margin: 8px 0; }
@@ -27,17 +29,19 @@
 </style>
 </head>
 <body>
+<div id="verdict">Press START CHECK. When it says SPEAK NOW, talk normally until it ends.</div>
 <main>
   <h1>Microphone check</h1>
   <p class="note"><b>This page spends nothing.</b> It does not call ElevenLabs or the avatar's brain, and your voice is sent nowhere. It opens the microphone in the same steps a call does, and shows whether sound arrives.</p>
 
-  <!-- Three switches. All on = exactly like a call. Turning one off shows whether that step is the culprit. -->
+  <!-- Five switches. As they stand = exactly like a real call. Changing one shows whether that step is the culprit. -->
   <label><input type="checkbox" id="optAsk" checked> Ask for the microphone first, then let go (as the bubble does)</label>
+  <label><input type="checkbox" id="optKeep"> ...but KEEP that first microphone open until the end (a possible fix)</label>
   <label><input type="checkbox" id="optWait" checked> Wait 3 seconds on Android (as the ElevenLabs kit does)</label>
   <label><input type="checkbox" id="optTone" checked> Play a 6-second tone (stands in for the spoken greeting)</label>
+  <label><input type="checkbox" id="optOrder" checked> Start the tone BEFORE the kit closes its first microphone (the order of a real call)</label>
 
   <button id="go" type="button">START CHECK</button>
-  <div id="verdict">Press START CHECK. When it says SPEAK NOW, talk normally until it ends.</div>
   <ol id="steps"></ol>
   <pre id="live" hidden></pre>
   <pre id="events" hidden></pre>
@@ -92,9 +96,9 @@ function makeTone(seconds) {
 
 async function runTheCheck() {
   $('go').disabled = true; $('steps').textContent = ''; $('events').textContent = ''; $('live').textContent = ''; $('live').hidden = true;
-  verdict('Working ... keep this page open and on screen.');
+  verdict('Working ... keep this page open and on screen.', 'live');
   const onAndroid = /android/i.test(navigator.userAgent);      // the kit's own test for "is this Android?"
-  let firstMic = null, input = null, output = null, wakeLock = null;
+  let bubbleMic = null, firstMic = null, input = null, output = null, wakeLock = null;
 
   try {
     // ---- Load the kit's two parts. ----
@@ -102,9 +106,10 @@ async function runTheCheck() {
 
     // ---- Step 1 (the bubble). Ask for the microphone, then let go of it at once. ----
     if ($('optAsk').checked) {
-      await step('1. Bubble: ask for the microphone, then let go', async () => {
+      const keep = $('optKeep').checked;      // the possible fix: hold on to this microphone until the very end
+      await step('1. Bubble: ask for the microphone, then ' + (keep ? 'KEEP it open' : 'let go'), async () => {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        stream.getTracks().forEach((track) => track.stop());
+        if (keep) bubbleMic = stream; else stream.getTracks().forEach((track) => track.stop());
       });
     } else addStep('1. Bubble: ask and let go').textContent = '1. Skipped (switched off)';
 
@@ -121,11 +126,14 @@ async function runTheCheck() {
     if (onAndroid && $('optWait').checked) await step('4. Kit: wait 3 s (Android only)', () => sleep(3000));
     else addStep('4. Kit: wait 3 s').textContent = '4. Skipped (' + (onAndroid ? 'switched off' : 'not an Android phone') + ')';
 
+    // On a real call the kit now connects to ElevenLabs, which took about 2 seconds on the phone.
+    await step('4b. Wait 2 s (stands in for connecting to ElevenLabs)', () => sleep(2000));
+
     // ---- Step 5 (the kit). Open the real microphone pipe and the loudspeaker pipe, together. ----
     [input, output] = await step('5. Kit: open the microphone pipe and the loudspeaker pipe', () =>
       Promise.all([MediaDeviceInput.create({ sampleRate: RATE, format: 'pcm' }), MediaDeviceOutput.create({ sampleRate: RATE, format: 'pcm' })]));
 
-    // ---- Step 6 (the kit). Start counting sound packets, then close the first microphone. ----
+    // ---- Start counting the sound packets the microphone pipe produces. ----
     let packetsThisSecond = 0, loudestThisSecond = 0, packetsInAll = 0, loudestInAll = 0, loudestAfterTone = 0, packetsAfterTone = 0, toneIsOver = !$('optTone').checked;
     input.addListener((message) => {
       // Each message is one sound packet: [the numbers, how loud it was].
@@ -135,7 +143,6 @@ async function runTheCheck() {
       if (toneIsOver) { packetsAfterTone++; loudestAfterTone = Math.max(loudestAfterTone, loud); }
     });
     const track = input.inputStream.getAudioTracks()[0];
-    await step('6. Kit: close the first microphone', async () => { firstMic.getTracks().forEach((t) => t.stop()); firstMic = null; });
 
     // Anything that happens to the microphone from now on is written down with its time.
     track.addEventListener('mute', () => note('the microphone went SILENT (mute)'));
@@ -148,20 +155,25 @@ async function runTheCheck() {
     note('microphone: ' + (track.label || 'no name') + ' | rate ' + (settings.sampleRate || '?') + ' | echo cancel ' + settings.echoCancellation + ' | noise cut ' + settings.noiseSuppression + ' | auto gain ' + settings.autoGainControl);
     note('browser: ' + navigator.userAgent);
 
-    // ---- Step 7. Play the tone through the kit's loudspeaker pipe, as the greeting would play. ----
-    if ($('optTone').checked) {
-      await step('7. Play a ' + TONE_SECONDS + '-second tone', async () => { output.playAudio(makeTone(TONE_SECONDS).buffer); });
+    // ---- Steps 6 and 7. On a REAL call the greeting starts playing first, and only then does the kit
+    // close its first microphone. With the "order" switch off, it is the other way round (the first check, 19:33).
+    const playTone = async () => {
+      if (!$('optTone').checked) { addStep('Tone').textContent = 'Tone: skipped (switched off)'; return; }
+      await step('Play a ' + TONE_SECONDS + '-second tone', async () => { output.playAudio(makeTone(TONE_SECONDS).buffer); });
       setTimeout(() => { toneIsOver = true; }, TONE_SECONDS * 1000);
-    } else addStep('7. Tone').textContent = '7. Skipped (switched off)';
+    };
+    const closeFirstMic = () => step('Kit: close its first microphone', async () => { firstMic.getTracks().forEach((t) => t.stop()); firstMic = null; });
+    if ($('optOrder').checked) { await playTone(); await closeFirstMic(); }
+    else { await closeFirstMic(); await playTone(); }
 
     // ---- Step 8. Watch, one line a second. ----
     $('live').hidden = false;
-    $('live').textContent = 'sec  packets  level   mic engine  mic\n';
+    $('live').textContent = 'sec pkts  level  engine  mic\n';
     for (let second = 1; second <= WATCH_SECONDS; second++) {
-      verdict(toneIsOver ? 'SPEAK NOW: say anything, normally (' + (WATCH_SECONDS - second + 1) + ' s left)' : 'The tone is playing ... wait for SPEAK NOW');
+      verdict(toneIsOver ? 'SPEAK NOW: say anything, normally (' + (WATCH_SECONDS - second + 1) + ' s left)' : 'The tone is playing ... wait for SPEAK NOW', 'live');
       await sleep(1000);
-      $('live').textContent += String(second).padStart(3) + String(packetsThisSecond).padStart(8) + '   ' + loudestThisSecond.toFixed(3) + '   ' +
-        String(input.context.state).padEnd(11) + (track.readyState === 'live' ? (track.muted ? 'SILENT' : 'open') : 'CLOSED') + (toneIsOver ? '' : '  (tone)') + '\n';
+      $('live').textContent += String(second).padStart(3) + String(packetsThisSecond).padStart(5) + '  ' + loudestThisSecond.toFixed(3) + '  ' +
+        String(input.context.state).padEnd(7) + ' ' + (track.readyState === 'live' ? (track.muted ? 'SILENT' : 'open') : 'CLOSED') + (toneIsOver ? '' : ' tone') + '\n';
       packetsThisSecond = 0; loudestThisSecond = 0;
     }
 
@@ -176,6 +188,7 @@ async function runTheCheck() {
   } finally {
     // Close everything, so the microphone light goes off.
     try { if (firstMic) firstMic.getTracks().forEach((t) => t.stop()); } catch (_) {}
+    try { if (bubbleMic) bubbleMic.getTracks().forEach((t) => t.stop()); } catch (_) {}
     try { if (input) await input.close(); } catch (_) {}
     try { if (output) await output.close(); } catch (_) {}
     try { if (wakeLock) await wakeLock.release(); } catch (_) {}

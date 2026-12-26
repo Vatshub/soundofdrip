@@ -32,8 +32,9 @@
   <h1>Call debug</h1>
   <p class="note"><b>This is a REAL call.</b> It uses one of the day's conversations and ElevenLabs credits (about 200 for 30 seconds). It hangs up by itself after 30 seconds.</p>
 
-  <!-- Three switches. As they stand = exactly what the bubble does. -->
+  <!-- Four switches. As they stand = exactly what the bubble does. -->
   <label><input type="checkbox" id="optAsk" checked> Ask for the microphone first, then let go (as the bubble does)</label>
+  <label><input type="checkbox" id="optKeep"> ...but KEEP that first microphone open during the call (a possible fix)</label>
   <label><input type="checkbox" id="optWait" checked> Wait 3 seconds on Android (as the ElevenLabs kit does)</label>
   <label><input type="checkbox" id="optQuiet"> Turn the avatar's voice down to zero (a test: does the phone's loudspeaker silence the microphone?)</label>
 
@@ -54,7 +55,9 @@
 //   sent      how many sound packets the phone SENT to ElevenLabs in that second
 //   loud      how loud the sound INSIDE those packets was (0.000 = pure silence)
 //   mic       how loud the microphone was, measured before the packets are made
-//   EL hears  ElevenLabs' own "is somebody speaking?" score for what it received (0 to 1)
+//   EL        ElevenLabs' own "is somebody speaking?" score for what it received (0 to 1)
+//   engine    the state of the kit's microphone sound engine (running, suspended ...)
+//   mic       (last column) the kit's microphone itself: open, SILENT or CLOSED
 // So one call shows WHERE the caller's voice gets lost.
 // =====================================================================================
 (function () {
@@ -103,14 +106,14 @@
     return id;
   }
 
-  let session = null, hangUpNow = false, runNumber = 0;
+  let session = null, hangUpNow = false, runNumber = 0, bubbleMic = null;
   $('stop').addEventListener('click', () => { hangUpNow = true; });
 
   async function runTheCall() {
     // The notes of earlier tries are KEPT (a second try must not wipe the first try's evidence).
     runNumber++;
     $('go').disabled = true; $('live').textContent = ''; $('live').hidden = true;
-    hangUpNow = false; session = null;
+    hangUpNow = false; session = null; bubbleMic = null;
     note('======== TRY ' + runNumber + ' ========');
     tally.sentThisSecond = 0; tally.loudThisSecond = 0; tally.sentInAll = 0; tally.loudestInAll = 0;
     let heardWords = 0, avatarLines = 0, scoreThisSecond = -1, highestScore = -1, scoresInAll = 0, mode = '?', status = '?', ended = '';
@@ -123,7 +126,11 @@
       // ---- Step 1 (the bubble). Ask for the microphone, then let go of it at once. ----
       if ($('optAsk').checked) {
         verdict('Asking for the microphone ...', 'live');
-        try { const stream = await navigator.mediaDevices.getUserMedia({ audio: true }); stream.getTracks().forEach((t) => t.stop()); note('step 1: microphone allowed, then let go'); }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          if ($('optKeep').checked) { bubbleMic = stream; note('step 1: microphone allowed, and KEPT open'); }     // the possible fix
+          else { stream.getTracks().forEach((t) => t.stop()); note('step 1: microphone allowed, then let go'); }
+        }
         catch (problem) { verdict('RESULT 0: the microphone is blocked. No call was made.', 'bad'); note('microphone refused: ' + (problem && problem.name)); return; }
       } else note('step 1: skipped (switched off)');
 
@@ -171,15 +178,28 @@
       if ($('optQuiet').checked) { try { session.setVolume({ volume: 0 }); note('the avatar\'s voice is turned down to zero'); } catch (_) { note('could not turn the voice down'); } }
       $('stop').disabled = false;
 
+      // The kit's own microphone pipe: its sound engine and its microphone. Anything that happens to them is written down.
+      let engine = null, micTrack = null;
+      try { engine = session.input.context; micTrack = session.input.inputStream.getAudioTracks()[0]; } catch (_) { note('the kit\'s microphone pipe cannot be looked into'); }
+      if (engine) engine.addEventListener('statechange', () => note('microphone sound engine is now: ' + engine.state));
+      if (micTrack) {
+        micTrack.addEventListener('mute', () => note('the microphone went SILENT (mute)'));
+        micTrack.addEventListener('unmute', () => note('the microphone came back (unmute)'));
+        micTrack.addEventListener('ended', () => note('the microphone was CLOSED by the phone (ended)'));
+        note('microphone at the start: engine ' + (engine && engine.state) + ', microphone ' + micTrack.readyState + (micTrack.muted ? ', SILENT' : ', not silent'));
+      }
+
       // ---- Step 4. One line a second, until 30 seconds have passed or HANG UP is pressed or the call ends. ----
       $('live').hidden = false;
-      $('live').textContent = 'sec  sent   loud    mic    EL hears  avatar\n';
+      $('live').textContent = 'sec sent  loud   mic    EL  engine  mic\n';
       for (let second = 1; second <= MAX_SECONDS && !hangUpNow && !ended; second++) {
         verdict('ON THE CALL: say your name, a few times (' + (MAX_SECONDS - second + 1) + ' s left)', 'live');
         await sleep(1000);
         let mic = 0; try { mic = Number(session.getInputVolume()) || 0; } catch (_) {}
-        $('live').textContent += String(second).padStart(3) + String(tally.sentThisSecond).padStart(6) + '   ' + tally.loudThisSecond.toFixed(3) + '  ' + mic.toFixed(3) + '   ' +
-          (scoreThisSecond < 0 ? '  -   ' : scoreThisSecond.toFixed(2).padStart(5) + ' ') + '    ' + mode + '\n';
+        // One short line: packets sent, their loudness, the mic level, ElevenLabs' score, the engine, the microphone, S = avatar speaking.
+        $('live').textContent += String(second).padStart(3) + String(tally.sentThisSecond).padStart(5) + '  ' + tally.loudThisSecond.toFixed(3) + '  ' + mic.toFixed(3) + '  ' +
+          (scoreThisSecond < 0 ? '  - ' : scoreThisSecond.toFixed(2)) + '  ' + String(engine ? engine.state : '?').padEnd(7) + ' ' +
+          (micTrack ? (micTrack.readyState === 'live' ? (micTrack.muted ? 'SILENT' : 'open') : 'CLOSED') : '?') + (mode === 'speaking' ? ' S' : '') + '\n';
         tally.sentThisSecond = 0; tally.loudThisSecond = 0; scoreThisSecond = -1;
       }
 
@@ -193,7 +213,8 @@
     } finally {
       // Always hang up, so the ElevenLabs meter stops.
       try { if (session) await session.endSession(); } catch (_) {}
-      session = null;
+      try { if (bubbleMic) { bubbleMic.getTracks().forEach((t) => t.stop()); note('the first microphone was let go at the end'); } } catch (_) {}
+      session = null; bubbleMic = null;
       $('stop').disabled = true; $('go').disabled = false; $('go').textContent = 'CALL AGAIN';
     }
   }
