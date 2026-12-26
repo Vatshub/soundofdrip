@@ -14,13 +14,15 @@
   h1 { font-size: 22px; margin: 0 0 6px; }
   h2 { font-size: 15px; margin: 28px 0 8px; color: #9aa3b5; font-weight: 600; }
   .note { margin: 0 0 20px; color: #9aa3b5; font-size: 14px; }
-  .row { display: flex; gap: 12px; margin-bottom: 22px; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 22px; } /* wrap: the buttons drop to a second line on a narrow phone */
   button { font: inherit; font-weight: 600; padding: 12px 22px; border-radius: 10px; border: 1px solid #2a3040; background: #171b26; color: #e8eaf0; cursor: pointer; }
   #callBtn { background: #40e0c4; color: #06110f; border-color: #40e0c4; }
   #hangBtn { background: #e8243a; color: #fff; border-color: #e8243a; }
   button:disabled { opacity: .35; cursor: not-allowed; }
-  #waLink { align-self: center; margin-left: auto; padding: 10px 16px; border-radius: 10px; border: 1px solid #2a3040; color: #40e0c4; text-decoration: none; font-weight: 600; }
-  #waLink:focus-visible { outline: 3px solid #50a0ff; outline-offset: 2px; }
+  /* The two contact buttons (WhatsApp and Email) share one look. The first one is pushed to the right. */
+  #waLink, #mailLink { align-self: center; padding: 10px 16px; border-radius: 10px; border: 1px solid #2a3040; color: #40e0c4; text-decoration: none; font-weight: 600; }
+  #waLink { margin-left: auto; }
+  #waLink:focus-visible, #mailLink:focus-visible { outline: 3px solid #50a0ff; outline-offset: 2px; }
   button:focus-visible { outline: 3px solid #50a0ff; outline-offset: 2px; }
   dl { display: grid; grid-template-columns: 170px 1fr; gap: 6px 14px; margin: 0; }
   dt { color: #9aa3b5; font-size: 14px; }
@@ -39,8 +41,9 @@
   <div class="row">
     <button id="callBtn" type="button">Call</button>
     <button id="hangBtn" type="button" disabled>Hang up</button>
-    <!-- The WhatsApp number is always on screen, because on a call the avatar does not read it aloud. -->
+    <!-- The WhatsApp number and the email address are always on screen, because on a call the avatar does not read them aloud. -->
     <a id="waLink" href="https://wa.me/919667753855" target="_blank" rel="noopener">WhatsApp +91 96677 53855</a>
+    <a id="mailLink" href="mailto:info@soundofdrip.com">Email info@soundofdrip.com</a>
   </div>
 
   <dl>
