@@ -19,6 +19,8 @@
   #callBtn { background: #40e0c4; color: #06110f; border-color: #40e0c4; }
   #hangBtn { background: #e8243a; color: #fff; border-color: #e8243a; }
   button:disabled { opacity: .35; cursor: not-allowed; }
+  #waLink { align-self: center; margin-left: auto; padding: 10px 16px; border-radius: 10px; border: 1px solid #2a3040; color: #40e0c4; text-decoration: none; font-weight: 600; }
+  #waLink:focus-visible { outline: 3px solid #50a0ff; outline-offset: 2px; }
   button:focus-visible { outline: 3px solid #50a0ff; outline-offset: 2px; }
   dl { display: grid; grid-template-columns: 170px 1fr; gap: 6px 14px; margin: 0; }
   dt { color: #9aa3b5; font-size: 14px; }
@@ -37,6 +39,8 @@
   <div class="row">
     <button id="callBtn" type="button">Call</button>
     <button id="hangBtn" type="button" disabled>Hang up</button>
+    <!-- The WhatsApp number is always on screen, because on a call the avatar does not read it aloud. -->
+    <a id="waLink" href="https://wa.me/919667753855" target="_blank" rel="noopener">WhatsApp +91 96677 53855</a>
   </div>
 
   <dl>
