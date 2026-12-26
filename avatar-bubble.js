@@ -129,6 +129,8 @@ const SodAvatar = (() => {
     };
     let serial = 0;           // goes up each time a conversation starts or ends, so a late answer from an old one is thrown away
     let conversation = null;  // the open ElevenLabs call, while there is one
+    let micEngine = null;     // the "sound engine" of the open call's microphone (see KEEP THE MICROPHONE AWAKE)
+    let micWaking = false;    // true while a wake-up call to that engine has not been answered yet
     let stopClock = null;     // stops the countdown
     let ticket = '';          // the entry ticket; kept only so it can be scrubbed out of any text
     let sessionId = '';       // the code of the typed chat in progress ('' = none yet)
@@ -235,6 +237,7 @@ const SodAvatar = (() => {
       state.totalSeconds = seconds;
       const tick = () => {
         if (state.endsAt && clock.now() >= state.endsAt && state.phase !== 'idle') return timeIsUp();
+        wakeTheMicIfAsleep();                     // on a call: asked again on every tick, in case a wake-up did not hold
         draw();
       };
       stopClock = clock.every(tick, 250);
@@ -251,12 +254,39 @@ const SodAvatar = (() => {
       return backHome(CONFIG.status.timeUp, CONFIG.endLines[pick]);
     }
 
+    // ---- KEEP THE MICROPHONE AWAKE (found on an Android phone, 26 Dec) ----
+    // On that phone, Chrome put the microphone's "sound engine" to sleep ("suspended") about a second
+    // after a call started. The ElevenLabs kit wakes its LOUDSPEAKER engine by itself, but not this one,
+    // so the avatar spoke and never heard the caller: no sound left the phone at all.
+    // The cure: while a call is live, wake that engine whenever it is asleep.
+    // This reaches into the kit's own parts (session.input.context). That is safe only because the kit's
+    // version is pinned by its fingerprint. If the part is not there, nothing happens and the call goes on as before.
+    function watchTheMic(session) {
+      let engine = null;
+      try { engine = session.input.context; } catch (_) { engine = null; }
+      if (!engine || typeof engine.resume !== 'function') return;
+      micEngine = engine;
+      micWaking = false;
+      // The engine says so itself when it falls asleep. Only the engine of the call that is open NOW is ever woken.
+      try { engine.addEventListener('statechange', () => { if (micEngine === engine) wakeTheMicIfAsleep(); }); } catch (_) { /* the tick below still checks */ }
+      wakeTheMicIfAsleep();
+    }
+    function wakeTheMicIfAsleep() {
+      const engine = micEngine;
+      if (!engine || state.phase !== 'live' || micWaking || engine.state !== 'suspended') return;
+      micWaking = true;                           // one wake-up call at a time
+      const answered = () => { if (micEngine === engine) micWaking = false; };
+      try { Promise.resolve(engine.resume()).then(answered, answered); } catch (_) { answered(); }
+    }
+
     // END WHATEVER IS RUNNING and go back to the home screen.
     // "statusText" is the short label; "lineToShow" is a line the avatar "says" (a fixed line or a goodbye).
     // What was said stays on the screen, so the visitor can still read it.
     async function backHome(statusText, lineToShow) {
       serial++;                                   // anything still on its way from the old conversation is now ignored
       if (stopClock) { stopClock(); stopClock = null; }
+      micEngine = null;                           // the call is over: its microphone engine is left alone from now on
+      micWaking = false;
       state.screen = 'home';
       state.phase = 'idle';
       state.busy = false;
@@ -378,6 +408,7 @@ const SodAvatar = (() => {
       conversation = opened;
       state.phase = 'live';
       state.status = CONFIG.status.live;
+      watchTheMic(opened);                        // Android: keep the microphone's sound engine awake during the call
       draw();
     }
 
