@@ -37,6 +37,15 @@
 // shows what the brain said. The entry ticket is never shown and never written anywhere.
 //
 // Everything lives inside ONE name, SodAvatar, so nothing here can clash with the site's own scripts.
+//
+// HOW A PAGE'S OWN BUTTON OPENS THE BUBBLE (for the site's "Talk to my AI avatar" buttons):
+//   give the link or button the attribute  data-sod-avatar-open , for example
+//     <a href="https://wa.me/919667753855" data-sod-avatar-open>Talk to my AI avatar</a>
+//   A click on it opens the bubble on its home screen. Nothing is called and no conversation is used
+//   until the visitor presses CALL ME or types. If this file did not load, the link simply goes to
+//   its own address (here WhatsApp), so the button never does nothing.
+//   A page's script can do the same with  SodAvatar.open() . That is all a page can do: the
+//   bubble's engine (call, send, hang up) stays out of reach.
 // =====================================================================================
 const SodAvatar = (() => {
   'use strict';
@@ -83,6 +92,25 @@ const SodAvatar = (() => {
       "This call has reached its time limit, so let's continue on WhatsApp. Message me on +91 96677 53855 and I'll reply personally within a day.",
     ],
 
+    // THE SPOKEN GOODBYE (calls only). When this many seconds are left on a call, the bubble asks the
+    // avatar to SAY the goodbye, so the caller hears it before the call ends. (Found on the iPhone test,
+    // 29 Dec: the goodbye was only written on the screen, because hanging up cuts the voice.)
+    goodbyeLeadSeconds: 12,
+    // The note the bubble hands to the avatar: "[[time-is-up 2]]" means "say goodbye number 2".
+    // The brain's voice door knows this note and answers with that goodbye, with no AI call.
+    // It must match SETTINGS.goodbyeNote in the brain.
+    goodbyeNote: '[[time-is-up N]]',
+
+    // THE "I CAN'T HEAR YOU" NET (calls only). On 26 Dec a phone's microphone was dead for a whole call
+    // and nobody was told: the avatar spoke, heard nothing, and the meter ran. So from the moment a call
+    // is live the bubble watches the microphone's level. If there has been NO sound at all (the level
+    // is flat at zero) for cantHearAfterSeconds, it tells the caller. If there is still nothing at
+    // giveUpAfterSeconds, it hangs up and opens the typing screen. The first sound switches the net
+    // off for the rest of the call, so a caller who is simply quiet or listening is never bothered.
+    micAliveLevel: 0.001,        // a level above this counts as sound (a dead microphone reads exactly 0)
+    cantHearAfterSeconds: 10,
+    giveUpAfterSeconds: 25,
+
     // What the visitor sees when the brain cannot be reached at all, or answers something unreadable.
     // It is fixed line 4, word for word (approved by Drip on 23 Dec 2026).
     brokenLine: "I can't answer that properly right now, and I don't want to give you half an answer. Message me on WhatsApp, +91 96677 53855, and I'll reply personally within a day.",
@@ -101,6 +129,9 @@ const SodAvatar = (() => {
       hungUp: 'You ended the call.',
       callEnded: 'The call ended.',
       timeUp: 'Time is up.',
+      cantHear: "I can't hear you. Check your microphone, or type instead.",   // words approved by Drip, 29 Dec
+      typingAfterSilence: "I couldn't hear you, so let's type instead.",
+      cantHearEnded: "I couldn't hear you, so I ended the call.",
     },
   };
 
@@ -131,6 +162,8 @@ const SodAvatar = (() => {
     let conversation = null;  // the open ElevenLabs call, while there is one
     let micEngine = null;     // the "sound engine" of the open call's microphone (see KEEP THE MICROPHONE AWAKE)
     let micWaking = false;    // true while a wake-up call to that engine has not been answered yet
+    let micNet = null;        // on a live call that has heard no sound yet: { since, warned } (see THE "I CAN'T HEAR YOU" NET); null = not watching
+    let goodbye = null;       // on a call, once the goodbye was chosen: { pick, asked, speaking } (see THE SPOKEN GOODBYE)
     let stopClock = null;     // stops the countdown
     let ticket = '';          // the entry ticket; kept only so it can be scrubbed out of any text
     let sessionId = '';       // the code of the typed chat in progress ('' = none yet)
@@ -201,6 +234,9 @@ const SodAvatar = (() => {
         canCall: state.screen === 'home' && !state.blockedCall,
         canType: state.screen === 'home' && !state.blockedChat,
         canHangUp: state.screen === 'call',
+        // The "I can't hear you" warning is showing, and typing is still open: offer "type instead" on the call screen.
+        cantHear: state.screen === 'call' && Boolean(micNet && micNet.warned),
+        canSwitchToTyping: state.screen === 'call' && Boolean(micNet && micNet.warned) && !state.blockedChat,
         canSend: state.screen === 'chat' && !state.busy,
         canGoBack: state.screen === 'chat' && state.phase === 'idle' && !state.busy,
         // True when the brain has said no to both ways: only WhatsApp and Email are left for today.
@@ -237,21 +273,58 @@ const SodAvatar = (() => {
       state.totalSeconds = seconds;
       const tick = () => {
         if (state.endsAt && clock.now() >= state.endsAt && state.phase !== 'idle') return timeIsUp();
+        askForTheGoodbye();                       // on a call: a few seconds before the end, the avatar is asked to say goodbye
         wakeTheMicIfAsleep();                     // on a call: asked again on every tick, in case a wake-up did not hold
+        watchForADeadMic();                       // on a call: has any sound come from the microphone yet?
         draw();
       };
       stopClock = clock.every(tick, 250);
     }
 
-    // Time is up: say goodbye once (never the same line as last time), then end the conversation.
-    function timeIsUp() {
+    // Choose the goodbye: one of the approved lines at random, never the same line as last time.
+    function pickGoodbye() {
       let last = -1;
       try { const kept = store.get(CONFIG.lastGoodbyeKey); last = kept === null || kept === undefined || kept === '' ? -1 : Number(kept); } catch (_) { /* store not available */ }
       let pick = Math.floor(deps.random() * CONFIG.endLines.length);
       if (!(pick >= 0 && pick < CONFIG.endLines.length)) pick = 0;
       if (pick === last) pick = (pick + 1) % CONFIG.endLines.length;
       try { store.set(CONFIG.lastGoodbyeKey, String(pick)); } catch (_) { /* store not available */ }
-      return backHome(CONFIG.status.timeUp, CONFIG.endLines[pick]);
+      return pick;
+    }
+
+    // Time is up: say goodbye once, then end the conversation.
+    // On a call the goodbye may already be on the screen (see THE SPOKEN GOODBYE); then it is not shown again.
+    function timeIsUp() {
+      const pick = goodbye ? goodbye.pick : pickGoodbye();
+      const alreadyShown = Boolean(goodbye && goodbye.asked);
+      return backHome(CONFIG.status.timeUp, alreadyShown ? '' : CONFIG.endLines[pick]);
+    }
+
+    // ---- THE SPOKEN GOODBYE (calls only) ----
+    // The bubble has no voice of its own: only ElevenLabs can speak, and hanging up cuts it off.
+    // So a few seconds BEFORE the end the bubble hands the avatar a short note. ElevenLabs passes the
+    // note to the brain like something the caller said; the brain answers with the approved goodbye
+    // of that number, and ElevenLabs speaks it. The same goodbye is put on the screen at that moment,
+    // so the caller hears and reads the same words.
+    // Then: when the avatar has finished saying it, the bubble hangs up. If the avatar never says it
+    // (the brain is down, or the kit cannot pass notes), the bubble still hangs up at 0 seconds, as before.
+    function askForTheGoodbye() {
+      if (goodbye || !conversation || state.screen !== 'call' || state.phase !== 'live') return;
+      const left = secondsLeft();
+      if (left === null || left > CONFIG.goodbyeLeadSeconds) return;
+      goodbye = { pick: pickGoodbye(), asked: false, speaking: false };   // chosen once: this is never done twice for one call
+      if (typeof conversation.sendUserMessage !== 'function') return;     // this kit cannot pass notes: the goodbye stays silent, as before
+      try { conversation.sendUserMessage(CONFIG.goodbyeNote.replace('N', String(goodbye.pick))); } catch (_) { return; }
+      goodbye.asked = true;
+      say('me', CONFIG.endLines[goodbye.pick]);    // on the screen now, WITH the number; the voice says it without
+    }
+    // The avatar started or stopped speaking after the goodbye was asked for.
+    // "Started, then stopped" means the goodbye has been said: the call can end now.
+    // (If the avatar was in the middle of an answer when the note arrived, that answer stopping does not count.)
+    function goodbyeHeardMode(mode) {
+      if (!goodbye || !goodbye.asked) return;
+      if (mode === 'speaking') { goodbye.speaking = true; return; }
+      if (goodbye.speaking) timeIsUp();
     }
 
     // ---- KEEP THE MICROPHONE AWAKE (found on an Android phone, 26 Dec) ----
@@ -279,6 +352,46 @@ const SodAvatar = (() => {
       try { Promise.resolve(engine.resume()).then(answered, answered); } catch (_) { answered(); }
     }
 
+    // ---- THE "I CAN'T HEAR YOU" NET (calls only; see the SETTINGS for the story) ----
+    // Read the microphone's level from the kit on every tick of the clock.
+    //   sound                -> the microphone works: switch the net off for this call
+    //   exactly no sound     -> count the seconds; warn at 10, give up at 25
+    //   no clear reading     -> (this kit cannot tell) start counting afresh, so there is never a false alarm
+    function watchForADeadMic() {
+      const net = micNet;
+      if (!net || !conversation || state.screen !== 'call' || state.phase !== 'live') return;
+      let level = NaN;
+      try { const read = typeof conversation.getInputVolume === 'function' ? conversation.getInputVolume() : NaN; level = typeof read === 'number' ? read : NaN; } catch (_) { level = NaN; }
+      if (level > CONFIG.micAliveLevel) return theCallerIsHeard();
+      if (!(level <= CONFIG.micAliveLevel)) { net.since = clock.now(); return; }
+      const silentFor = (clock.now() - net.since) / 1000;
+      if (silentFor >= CONFIG.giveUpAfterSeconds) {
+        // Still nothing: stop the call, so the meter stops. Typing opens if it is still allowed today.
+        if (snapshot().canSwitchToTyping) switchToTyping(); else backHome(CONFIG.status.cantHearEnded);
+        return;
+      }
+      if (silentFor >= CONFIG.cantHearAfterSeconds && !net.warned) { net.warned = true; state.status = CONFIG.status.cantHear; }
+    }
+    // Sound came from the microphone, or ElevenLabs passed on words the caller said: the net is not needed any more.
+    function theCallerIsHeard() {
+      if (!micNet) return;
+      const wasWarning = micNet.warned;
+      micNet = null;
+      if (wasWarning && state.screen === 'call' && state.phase === 'live') state.status = CONFIG.status.live;   // take the warning back
+    }
+    // Leave the call and open the typing screen. Used by the "type instead" link under the warning,
+    // and by the net itself when it gives up. Typing is a NEW conversation; the brain decides whether it is allowed.
+    async function switchToTyping() {
+      if (!snapshot().canSwitchToTyping) return;
+      const ending = backHome(CONFIG.status.callEnded);
+      const mine = serial;
+      await ending;
+      if (serial !== mine || !snapshot().canType) return;   // something else was started meanwhile
+      typeInstead();
+      state.status = CONFIG.status.typingAfterSilence;
+      draw();
+    }
+
     // END WHATEVER IS RUNNING and go back to the home screen.
     // "statusText" is the short label; "lineToShow" is a line the avatar "says" (a fixed line or a goodbye).
     // What was said stays on the screen, so the visitor can still read it.
@@ -287,6 +400,8 @@ const SodAvatar = (() => {
       if (stopClock) { stopClock(); stopClock = null; }
       micEngine = null;                           // the call is over: its microphone engine is left alone from now on
       micWaking = false;
+      goodbye = null;                             // the next call chooses its own goodbye
+      micNet = null;                              // the call is over: nobody is listened for
       state.screen = 'home';
       state.phase = 'idle';
       state.busy = false;
@@ -385,7 +500,11 @@ const SodAvatar = (() => {
             if (serial !== mine) return;
             const text = clean(said && said.message);
             if (!text) return;
+            // Once the goodbye was asked for, it is already on the screen: the note itself and the
+            // spoken copy of the goodbye (which has no phone number) are not shown as well.
+            if ((goodbye && goodbye.asked) || text.indexOf('[[time-is-up') !== -1) return;
             const fromCaller = said && (said.role === 'user' || said.source === 'user');
+            if (fromCaller) theCallerIsHeard();     // ElevenLabs heard words: the microphone works
             say(fromCaller ? 'you' : 'me', text);
             draw();
           },
@@ -393,6 +512,7 @@ const SodAvatar = (() => {
             if (serial !== mine || state.phase === 'idle') return;
             state.mode = now && now.mode === 'speaking' ? 'speaking' : 'listening';
             draw();
+            goodbyeHeardMode(state.mode);           // after the goodbye was said, this ends the call
           },
         });
       } catch (_) {
@@ -409,6 +529,7 @@ const SodAvatar = (() => {
       state.phase = 'live';
       state.status = CONFIG.status.live;
       watchTheMic(opened);                        // Android: keep the microphone's sound engine awake during the call
+      micNet = { since: clock.now(), warned: false };   // from now on: has any sound come from the microphone?
       draw();
     }
 
@@ -485,7 +606,7 @@ const SodAvatar = (() => {
     function leave() { return hangUp(); }
 
     draw();
-    return { call, hangUp, typeInstead, goBack, send, leave, look: snapshot, visitorId: () => myVisitorId };
+    return { call, hangUp, typeInstead, switchToTyping, goBack, send, leave, look: snapshot, visitorId: () => myVisitorId };
   }
   // ===================================================================================
   // PART 2 - THE LOOK
@@ -779,6 +900,10 @@ const SodAvatar = (() => {
 
   // Put the bubble on the page. "options.deps" can replace any real part with a stand-in
   // (the practice page does this, so it can be tried without a call or a microphone).
+  // The "open" of the bubble that is on the page right now (none until one is put there).
+  // Kept private in here: a page can ask for the bubble to be opened, and nothing more.
+  let openTheBubbleOnThePage = null;
+
   function mount(options) {
     options = options || {};
     if (document.getElementById('sod-avatar')) return null;          // never two bubbles on one page
@@ -851,7 +976,9 @@ const SodAvatar = (() => {
     // Call screen: what the avatar is doing, and HANG UP.
     const modeChip = make('span', 'av-mode', 'Connecting');
     const hangPad = put(make('button', 'av-hang'), drawing(LOOK.phoneShape), make('span', '', 'Hang up')); hangPad.type = 'button';
-    const callRow = put(make('div', 'av-oncall'), modeChip, hangPad);
+    // Shown in place of the "Listening" chip while the "I can't hear you" warning is up.
+    const switchLink = make('button', 'av-typelink', 'type instead'); switchLink.type = 'button'; switchLink.hidden = true;
+    const callRow = put(make('div', 'av-oncall'), modeChip, switchLink, hangPad);
 
     // Typing screen: "back" (only before the first message), the typing box, the send button.
     const backLink = make('button', 'av-back', '\u2039 back'); backLink.type = 'button';
@@ -923,7 +1050,8 @@ const SodAvatar = (() => {
       root.classList.toggle('is-listening', picture.screen === 'call' && picture.mode === 'listening');
       root.classList.toggle('is-typing', picture.screen === 'chat' && input.value.length > 0 && !picture.busy);
 
-      const statusText = running && picture.lastMinute ? LOOK.lastMinuteText : picture.status;
+      // The "I can't hear you" warning is never covered by the last-minute label.
+      const statusText = running && picture.lastMinute && !picture.cantHear ? LOOK.lastMinuteText : picture.status;
       status.textContent = statusText;
       status.hidden = !statusText;
 
@@ -934,6 +1062,8 @@ const SodAvatar = (() => {
       typeLink.textContent = picture.canCall ? 'or type instead' : 'type a message';
       callRow.hidden = picture.screen !== 'call';
       modeChip.textContent = picture.phase !== 'live' ? 'Connecting' : speaking ? 'Drip is speaking' : 'Listening';
+      modeChip.hidden = picture.canSwitchToTyping;
+      switchLink.hidden = !picture.canSwitchToTyping;
       form.hidden = picture.screen !== 'chat';
       backLink.hidden = !picture.canGoBack;
       sendBtn.disabled = !picture.canSend;
@@ -1001,6 +1131,9 @@ const SodAvatar = (() => {
       engine.leave();                               // a call must not go on behind a closed window
       fab.focus({ preventScroll: true });
     }
+    // Open the window if it is closed. If it is already open (perhaps in the middle of a conversation), leave it exactly as it is.
+    function openIfClosed() { if (!isOpen) open(); }
+    openTheBubbleOnThePage = openIfClosed;
     const conversationIsRunning = () => Boolean(shown) && (shown.screen === 'call' || (shown.screen === 'chat' && shown.phase === 'live'));
 
     // ---- The visitor's clicks, passed to the engine ----
@@ -1009,6 +1142,7 @@ const SodAvatar = (() => {
     callPad.addEventListener('click', () => { engine.call(); });
     hangPad.addEventListener('click', () => { engine.hangUp(); });
     typeLink.addEventListener('click', () => { engine.typeInstead(); });
+    switchLink.addEventListener('click', () => { engine.switchToTyping(); });
     backLink.addEventListener('click', () => { input.value = ''; engine.goBack(); });
     form.addEventListener('submit', (event) => {
       event.preventDefault();
@@ -1024,6 +1158,16 @@ const SodAvatar = (() => {
     // While a call or chat is running, a link to another page opens in a NEW TAB, so this page
     // (and the conversation on it) stays. Jumps within the same page are left alone.
     document.addEventListener('click', (event) => {
+      // A page's own "Talk to my AI avatar" button (it carries data-sod-avatar-open): open the bubble
+      // and do NOT follow the link. A click with Ctrl, Cmd or Shift, or with another mouse button, is
+      // left alone, so "open in a new tab" still goes to the link's own address.
+      const opener = event.target && event.target.closest ? event.target.closest('[data-sod-avatar-open]') : null;
+      if (opener) {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
+        event.preventDefault();
+        openIfClosed();
+        return;
+      }
       if (!conversationIsRunning() || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
       const link = event.target && event.target.closest ? event.target.closest('a[href]') : null;
       if (!link || link.target === '_blank' || link.hasAttribute('download')) return;
@@ -1059,7 +1203,7 @@ const SodAvatar = (() => {
     window.addEventListener('orientationchange', () => { tallestView = 0; });
     fitToKeyboard();
 
-    return { engine, open, close, root, remove: () => { engine.leave(); root.remove(); } };
+    return { engine, open, close, root, remove: () => { engine.leave(); root.remove(); if (openTheBubbleOnThePage === openIfClosed) openTheBubbleOnThePage = null; } };
   }
 
   // On the site the bubble puts itself on the page. A page that sets window.SOD_AVATAR_WAIT = true
@@ -1069,5 +1213,8 @@ const SodAvatar = (() => {
     else mount();
   }
 
-  return { CONFIG, LOOK, createBubble, mount };
+  // What a page can reach: the settings and the two builders (the dry run and the practice page use
+  // them), and open(), which opens the bubble that is on the page. open() answers true when there
+  // was a bubble to open.
+  return { CONFIG, LOOK, createBubble, mount, open: () => { if (!openTheBubbleOnThePage) return false; openTheBubbleOnThePage(); return true; } };
 })();
