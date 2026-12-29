@@ -995,6 +995,23 @@
   }
 </style>
 <!-- FREE GUIDE CSS END -->
+<!-- RELEASE KIT CSS START -->
+<style>
+  /* SONG RELEASE KIT card in Chapter 01: video on the left, words and button on the right. The pop-up reuses the FREE GUIDE styles (.gd). */
+  .kit-card { display: grid; grid-template-columns: 200px 1fr; gap: 28px; align-items: center; margin: 28px 0 0; padding: 20px;
+    border: 1px solid rgba(255,255,255,.12); border-radius: 20px; background: rgba(11,13,19,.78); }
+  .kit-card .kit-vid { margin: 0; }
+  .kit-card .kit-vid .tap { white-space: nowrap; }
+  .kit-card .kit-k { margin: 0; font-size: .72rem; letter-spacing: .22em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+  .kit-card h3 { margin: 6px 0; font-size: clamp(1.25rem, 2.4vw, 1.7rem); line-height: 1.15; }
+  .kit-card p { margin: 0; color: #c9cbd4; line-height: 1.5; font-size: .95rem; }
+  .kit-btn { margin-top: 18px; border: 0; border-radius: 999px; min-height: 48px; padding: 0 26px; background: var(--accent); color: #04060a; font: inherit; font-weight: 700; cursor: pointer; white-space: nowrap; }
+  .kit-btn:hover { box-shadow: 0 0 30px color-mix(in srgb, var(--accent) 50%, transparent); }
+  #kitSheet .gd-cover { height: auto; align-self: start; }   /* keeps the cover from stretching */
+  /* Phones: narrower video beside the words, like the My story block */
+  @media (max-width: 640px) { .kit-card { grid-template-columns: 124px 1fr; gap: 14px; padding: 14px; } .kit-card p { font-size: .84rem; } .kit-card .kit-k { font-size: .62rem; letter-spacing: .12em; } .kit-btn { padding: 0 14px; font-size: .88rem; min-height: 46px; } }
+</style>
+<!-- RELEASE KIT CSS END -->
 <!-- CLEAN URLS START -->
 <script>
   // Address-bar tidy-up: shows "/gallery" instead of "/gallery.html" (and "/" instead of "/index.html")
@@ -1313,6 +1330,16 @@
           </div>
         </div>
       </div></div>
+
+      <!-- SONG RELEASE KIT START: Drip's video plus a button that opens the pop-up (RELEASE KIT SHEET, bottom of the page).
+           The video plays a short silent loop; "Tap for sound" loads the full one, like every other clip on the site. -->
+      <div class="kit-card">
+        <figure class="clip kit-vid"><video data-loop="media/release-kit/kit_video_loop.mp4" data-full="media/release-kit/kit_video.mp4" poster="media/release-kit/kit_video_poster.jpg" muted playsinline loop preload="none" aria-label="Drip introduces the Song Release Kit"></video><button class="tap" aria-pressed="false" data-hover><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="w" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg><span>Tap for sound</span></button></figure>
+        <div class="kit-txt"><p class="kit-k">Free for artists and producers · 1:13</p><h3>Release your next song with a plan</h3>
+        <p>A 10-week plan to finish, release, pitch and license your music. 20 pages, with checklists and message templates.</p>
+        <button class="kit-btn" type="button" data-kit-open data-hover>Song Release Kit <span aria-hidden="true">↓</span></button></div>
+      </div>
+      <!-- SONG RELEASE KIT END -->
 
       <!-- =========== LIVE: four performance clips ===========
            One big featured clip and three smaller ones. Each plays a short silent loop when it scrolls into view
@@ -3512,6 +3539,81 @@ document.querySelectorAll('a[data-u][data-d]').forEach(a => {
 })();
 </script>
 <!-- FREE GUIDE SHEET END -->
+<!-- RELEASE KIT SHEET START -->
+<div class="gd" id="kitSheet" hidden role="dialog" aria-modal="true" aria-labelledby="kitTitle">
+  <div class="gd-back" data-kit-close></div>
+  <div class="gd-panel">
+    <button class="gd-x" type="button" data-kit-close aria-label="Close">×</button>
+    <img class="gd-cover" src="/media/release-kit/kit_cover.webp" alt="Cover of the Song Release Kit" width="420" height="593">
+    <div>
+      <p class="gd-k">Free kit</p>
+      <h2 id="kitTitle">Song Release Kit</h2>
+      <p class="gd-sub">A day-by-day release planner, a pitch builder, messages for curators and press, and a plain guide to sync licensing.</p>
+      <form id="kitForm" novalidate>
+        <label>Your name<input name="name" autocomplete="name" required maxlength="120"></label>
+        <label>Email<input name="email" type="email" autocomplete="email" required maxlength="160" placeholder="you@example.com"></label>
+        <label>Phone (WhatsApp)
+          <span class="gd-phone">
+            <select name="cc" aria-label="Country code">
+              <option value="+91" selected>IN +91</option><option value="+1">US +1</option><option value="+44">UK +44</option>
+              <option value="+971">AE +971</option><option value="+61">AU +61</option><option value="+65">SG +65</option>
+              <option value="+49">DE +49</option><option value="+33">FR +33</option><option value="+977">NP +977</option><option value="+94">LK +94</option>
+            </select>
+            <input name="phone" type="tel" inputmode="tel" autocomplete="tel-national" required placeholder="98765 43210" maxlength="18" aria-label="Phone number">
+          </span>
+        </label>
+        <label class="gd-trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
+        <button class="gd-go" type="submit">Get the free kit</button>
+        <p class="gd-msg" id="kitMsg" role="status" aria-live="polite"></p>
+        <p class="gd-note">I'll use your details to share the kit and the occasional update from Sound of Drip. No spam, and you can ask me to delete them any time at info@soundofdrip.com.</p>
+      </form>
+      <div class="gd-done" id="kitDone" hidden>
+        <p class="gd-sub" style="color:#f2f2f5">Thank you! Your kit is ready.</p>
+        <p class="gd-sub">A copy is on its way to your email too (check Promotions or Spam if you don't see it).</p>
+        <a class="gd-go" href="/media/release-kit/song-release-kit.pdf" target="_blank" rel="noopener" download="Song_Release_Kit_by_DRIP.pdf">Open your kit</a>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+/* RELEASE KIT: open/close the sheet, check the form, send the details to n8n, then show the download. */
+(() => {
+  const sheet = document.getElementById('kitSheet');
+  const form = document.getElementById('kitForm');
+  const msg = document.getElementById('kitMsg');
+  const done = document.getElementById('kitDone');
+  let lastFocus = null;
+
+  // Open: show the sheet, stop the page scrolling behind it, put the cursor in the first box
+  const open = () => { lastFocus = document.activeElement; sheet.hidden = false; document.documentElement.style.overflow = 'hidden'; setTimeout(() => form.name.focus(), 50); };
+  // Close: hide it, let the page scroll again, return focus to the button that opened it
+  const close = () => { sheet.hidden = true; document.documentElement.style.overflow = ''; if (lastFocus) lastFocus.focus(); };
+  document.querySelectorAll('[data-kit-open]').forEach(b => b.addEventListener('click', open));
+  sheet.querySelectorAll('[data-kit-close]').forEach(b => b.addEventListener('click', close));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !sheet.hidden) close(); });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = form.name.value.trim(), email = form.email.value.trim(), num = form.phone.value.replace(/[^0-9]/g, '');
+    // Simple checks before sending: a name, a real-looking email, and 6 to 14 digits of phone number
+    if (!name) { msg.textContent = 'Please enter your name.'; form.name.focus(); return; }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { msg.textContent = 'Please enter a valid email.'; form.email.focus(); return; }
+    if (num.length < 6 || num.length > 14) { msg.textContent = 'Please enter your phone number.'; form.phone.focus(); return; }
+    msg.textContent = ''; const go = form.querySelector('.gd-go'); go.disabled = true; go.textContent = 'Sending…';
+
+    // Sent as a plain form post (no extra "preflight" request), which n8n reads as body.name, body.email, …
+    const data = new URLSearchParams({ name, email, phone: form.cc.value + ' ' + num, button: 'SONG RELEASE KIT',
+      details: '', page: location.pathname === '/' ? 'Home' : location.pathname, website: form.website.value });
+    try {
+      const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 12000);   // give up after 12 seconds
+      await fetch('https://soundofdrip.app.n8n.cloud/webhook/site-lead', { method: 'POST', body: data, signal: ctrl.signal });
+      clearTimeout(t);
+    } catch (err) { /* network trouble: still give the visitor their kit */ }
+    form.hidden = true; done.hidden = false; done.querySelector('a').focus();
+  });
+})();
+</script>
+<!-- RELEASE KIT SHEET END -->
 <!-- MORE MENU START -->
 <script>
 // MORE MENU: opens and closes the drop-down; closes on Esc, on a tap outside, or after picking a link.
