@@ -908,6 +908,12 @@ const SodAvatar = (() => {
 @media (max-width: 640px) { .av-live .av-chat { height: min(72vh, 510px); height: min(72dvh, 510px); } .av-live.is-kb .av-chat { height: min(510px, calc(var(--vvh, 100vh) - 20px)); } }
 .av [hidden] { display: none !important; }
 
+/* The close button. Drip missed it on his phone on 30 Dec: it was small, dark and looked like one more knob.
+   Now it is red and bigger, and an unseen edge around it makes it easier to hit with a thumb. */
+.av-live .av-head .av-x { position: relative; width: 38px; height: 38px; border-radius: 50%; font-size: 1.5rem; font-weight: 700; color: #fff; border: 1px solid #ff6e7d;
+  background: linear-gradient(180deg, #e8243a, #9c1022); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 0 12px rgba(232,36,58,.55), 0 2px 0 #000; }
+.av-live .av-head .av-x::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; }
+
 /* The status strip: calm green normally, red only in the last minute. */
 .av .av-status { color: #7dffb0; background: rgba(125,255,176,.07); text-transform: none; letter-spacing: .04em; font-size: .68rem; line-height: 1.35; padding: 5px 30px; }
 .av.is-warn .av-status { color: #ff9aa5; background: #2a0f14; text-transform: uppercase; letter-spacing: .14em; font-size: .62rem; }
@@ -1194,16 +1200,38 @@ const SodAvatar = (() => {
 
     // ---- Opening and closing the window ----
     function open() {
-      isOpen = true; chat.hidden = false; fab.setAttribute('aria-expanded', 'true');
+      isOpen = true; addTheBackStep(); chat.hidden = false; fab.setAttribute('aria-expanded', 'true');
       log.scrollTop = log.scrollHeight;
       // Warm up: start fetching the call kit now, so a press of CALL does not wait for it.
       try { const warm = (options.deps && options.deps.getKit) || loadKit; Promise.resolve(warm()).catch(() => {}); } catch (_) { /* the press of CALL will try again */ }
     }
     function close() {
       isOpen = false; chat.hidden = true; fab.setAttribute('aria-expanded', 'false');
+      forgetTheBackStep();                          // so the visitor's next Back is an ordinary one
       engine.leave();                               // a call must not go on behind a closed window
       fab.focus({ preventScroll: true });
     }
+    // ---- The phone's BACK button closes the chat, not the website ----
+    // Found by Drip on 30 Dec: with the chat open, Back left the whole site. So opening the chat on a phone
+    // adds one step to the browser's history. Back then takes that step away, and we close the chat.
+    // Only on small screens: on a computer Back keeps its usual meaning.
+    const ourStep = () => { try { return Boolean(window.history.state && window.history.state.sodAvatarOpen); } catch (_) { return false; } };
+    let addressAtOpen = '';                         // the page's address when the chat was opened
+    let linkTappedAt = 0;                           // when a link was last tapped
+    function addTheBackStep() {
+      addressAtOpen = window.location.href;
+      if (!window.matchMedia('(max-width: 640px)').matches || ourStep()) return;
+      try { window.history.pushState({ ...(window.history.state || {}), sodAvatarOpen: true }, ''); } catch (_) { /* the browser refused: Back works as before */ }
+    }
+    // Closed with the X: take our step away again, or the visitor would have to press Back twice.
+    function forgetTheBackStep() { if (ourStep()) { try { window.history.back(); } catch (_) { /* leave it */ } } }
+    // A jump inside the page (a menu link to #music) fires this event too. That is not Back, so the chat stays:
+    // after a jump the address is a different one, or a link was tapped a moment ago.
+    document.addEventListener('click', (event) => { if (event.target && event.target.closest && event.target.closest('a[href]')) linkTappedAt = Date.now(); }, true);
+    window.addEventListener('popstate', () => {
+      if (isOpen && !ourStep() && window.location.href === addressAtOpen && Date.now() - linkTappedAt > 1000) close();
+    });
+
     // Open the window if it is closed. If it is already open (perhaps in the middle of a conversation), leave it exactly as it is.
     function openIfClosed() { if (!isOpen) open(); }
     openTheBubbleOnThePage = openIfClosed;
