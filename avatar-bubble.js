@@ -103,18 +103,23 @@ const SodAvatar = (() => {
 
     // HANG UP AFTER "BYE" (calls only). Found on the first real call from the live site, 30 Dec: the caller
     // said "Bye", the avatar said goodbye too, and then the line stayed open.
-    // Now, when the caller's WHOLE message is a goodbye, the bubble lets the avatar answer it and then
-    // ends the call. "Before I say bye, one more question" is not a goodbye: it holds other words.
+    // Now, when the caller's message ENDS with a goodbye, the bubble lets the avatar answer it and then
+    // ends the call. "Before I say bye, one more question" does not end with it, so the call goes on.
+    // (The first rule allowed only a few known words around the bye. It missed a real "Nothing. Bye.")
     byeQuietSeconds: 2,          // the call ends after this much quiet once the avatar's goodbye was said
     byeLongestWaitSeconds: 6,    // in a noisy room: end it this long after the goodbye at the latest (ElevenLabs asks "are you there?" at about 7)
     byeNoAnswerSeconds: 10,      // the avatar never answered the "bye": end the call anyway
     byeVoiceStep: 0.12,          // the microphone is this much louder than its quietest moment = the caller may be talking again
-    byeLongestWords: 12,         // a longer message is never treated as just a goodbye
-    // Clear goodbyes. One of these must be in the message.
+    byeLongestWords: 30,         // a longer message is never treated as a goodbye
+    // Clear goodbyes. One of these must close the message.
     byePhrases: ['bye', 'byebye', 'goodbye', 'good bye', 'alvida', 'khuda hafiz',
       'बाय', 'बायबाय', 'गुडबाय', 'गुड बाय', 'अलविदा', 'खुदा हाफिज',
       'see you later', 'see you soon', 'see you tomorrow', 'phir milte hain', 'phir milenge', 'फिर मिलते हैं', 'फिर मिलेंगे'],
-    // Small words that may stand around it ("ok thank you so much, bye"). Any other word = not just a goodbye.
+    // Someone who uses one of these words is talking ABOUT a goodbye ("how do you say bye", "my song is called Goodbye").
+    byeTalkedAbout: ('say says said saying word words mean means meaning called named name title titled song track before never dont don '
+      + 'bol bolo bola bole bolna bolne bolte bolta boli kehna kehne kehte kaho kaha matlab gaana gana naam '
+      + 'बोल बोलो बोला बोले बोलना बोलने बोलते बोलता कहना कहने कहते कहो कहा मतलब गाना नाम').split(' '),
+    // Small words that may still follow the bye ("bye, thank you so much"). Any other word after it = the caller goes on.
     byeSmallWords: ('ok okay okey alright all right fine cool great nice good well so then now thanks thank you thankyou very much for your the time help a have day night evening '
       + 'take care talk later soon it was talking to with drip sir bro bhai yaar ji haan yes no nahi chalo chaliye theek thik hai h accha acha achha shukriya dhanyavaad dhanyavad bahut aapka aap ka namaste tata '
       + 'ओके ठीक है अच्छा चलो चलिए थैंक यू थैंक्यू थैंक्स धन्यवाद शुक्रिया बहुत आपका जी भाई यार हाँ हां नहीं नमस्ते टाटा ड्रिप').split(' '),
@@ -348,22 +353,26 @@ const SodAvatar = (() => {
     }
 
     // ---- HANG UP AFTER "BYE" (calls only; see the SETTINGS for the story) ----
-    // Is this message a goodbye and nothing else? Take the goodbye out; only small words may be left.
-    function isJustBye(text) {
+    // Does this message end with a goodbye? The words BEFORE the bye may be anything ("Nothing. Bye."),
+    // unless they ask a question or talk about saying bye. AFTER it only small words may come.
+    function endsWithBye(text) {
+      if (/[?？]/.test(text)) return false;                       // a question wants an answer, not a hang-up
       const words = String(text).normalize('NFC').toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
       if (!words.length || words.length > CONFIG.byeLongestWords) return false;
-      let rest = ' ' + words.join('  ') + ' ';                    // two spaces between words, so neighbours never share one
-      let found = false;
+      if (words.some((word) => CONFIG.byeTalkedAbout.includes(word))) return false;
+      const line = ' ' + words.join(' ') + ' ';
+      let end = -1;                                               // where the last goodbye in the message stops
       for (const phrase of CONFIG.byePhrases) {
-        const piece = ' ' + phrase.normalize('NFC').split(' ').join('  ') + ' ';
-        if (rest.includes(piece)) { found = true; rest = rest.split(piece).join(' '); }
+        const piece = ' ' + phrase.normalize('NFC') + ' ';
+        const at = line.lastIndexOf(piece);
+        if (at >= 0) end = Math.max(end, at + piece.length);
       }
-      return found && rest.split(' ').filter(Boolean).every((word) => CONFIG.byeSmallWords.includes(word));
+      return end >= 0 && line.slice(end).split(' ').filter(Boolean).every((word) => CONFIG.byeSmallWords.includes(word));
     }
     // The caller said something. A goodbye starts the ending; any other words call it off.
     function byeOrNot(text) {
       if (goodbye || !/[\p{L}\p{N}]/u.test(text)) return;          // the time is ending the call already, or "..." (no words at all)
-      if (!isJustBye(text)) { bye = null; return; }
+      if (!endsWithBye(text)) { bye = null; return; }
       if (!bye) bye = { since: clock.now(), spoke: false, doneAt: 0, quietSince: 0, floor: Infinity };
     }
     // The avatar started or stopped speaking after the "bye". "Started, then stopped" = its goodbye was said.
