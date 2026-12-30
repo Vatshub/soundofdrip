@@ -667,7 +667,7 @@ const SodAvatar = (() => {
 
 /* ---- The chat window: a slab of brushed metal with a screw in each corner ---- */
 .av-chat { position: fixed; z-index: 1600; right: clamp(14px, 2.2vw, 28px); bottom: calc(clamp(14px, 2.2vw, 28px) + 86px);
-  width: 340px; height: min(510px, calc(100% - 120px)); display: flex; flex-direction: column; overflow: hidden; border-radius: 16px; border: 1px solid var(--edge);
+  width: 340px; padding: 0; /* the site pads every <section>; without this the window is squeezed */ height: min(510px, calc(100% - 120px)); display: flex; flex-direction: column; overflow: hidden; border-radius: 16px; border: 1px solid var(--edge);
   background: repeating-linear-gradient(0deg, rgba(255,255,255,.02) 0 1px, transparent 1px 3px), linear-gradient(180deg, #24262d, #131419);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 24px 60px rgba(0,0,0,.6); animation: av-in .35s ease both; }
 .av-chat[hidden] { display: none; }
