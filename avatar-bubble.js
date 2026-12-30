@@ -101,6 +101,24 @@ const SodAvatar = (() => {
     // It must match SETTINGS.goodbyeNote in the brain.
     goodbyeNote: '[[time-is-up N]]',
 
+    // HANG UP AFTER "BYE" (calls only). Found on the first real call from the live site, 30 Dec: the caller
+    // said "Bye", the avatar said goodbye too, and then the line stayed open.
+    // Now, when the caller's WHOLE message is a goodbye, the bubble lets the avatar answer it and then
+    // ends the call. "Before I say bye, one more question" is not a goodbye: it holds other words.
+    byeQuietSeconds: 2,          // the call ends after this much quiet once the avatar's goodbye was said
+    byeLongestWaitSeconds: 6,    // in a noisy room: end it this long after the goodbye at the latest (ElevenLabs asks "are you there?" at about 7)
+    byeNoAnswerSeconds: 10,      // the avatar never answered the "bye": end the call anyway
+    byeVoiceStep: 0.12,          // the microphone is this much louder than its quietest moment = the caller may be talking again
+    byeLongestWords: 12,         // a longer message is never treated as just a goodbye
+    // Clear goodbyes. One of these must be in the message.
+    byePhrases: ['bye', 'byebye', 'goodbye', 'good bye', 'alvida', 'khuda hafiz',
+      'बाय', 'बायबाय', 'गुडबाय', 'गुड बाय', 'अलविदा', 'खुदा हाफिज',
+      'see you later', 'see you soon', 'see you tomorrow', 'phir milte hain', 'phir milenge', 'फिर मिलते हैं', 'फिर मिलेंगे'],
+    // Small words that may stand around it ("ok thank you so much, bye"). Any other word = not just a goodbye.
+    byeSmallWords: ('ok okay okey alright all right fine cool great nice good well so then now thanks thank you thankyou very much for your the time help a have day night evening '
+      + 'take care talk later soon it was talking to with drip sir bro bhai yaar ji haan yes no nahi chalo chaliye theek thik hai h accha acha achha shukriya dhanyavaad dhanyavad bahut aapka aap ka namaste tata '
+      + 'ओके ठीक है अच्छा चलो चलिए थैंक यू थैंक्यू थैंक्स धन्यवाद शुक्रिया बहुत आपका जी भाई यार हाँ हां नहीं नमस्ते टाटा ड्रिप').split(' '),
+
     // THE "I CAN'T HEAR YOU" NET (calls only). On 26 Dec a phone's microphone was dead for a whole call
     // and nobody was told: the avatar spoke, heard nothing, and the meter ran. So from the moment a call
     // is live the bubble watches the microphone's level. If there has been NO sound at all (the level
@@ -164,6 +182,7 @@ const SodAvatar = (() => {
     let micWaking = false;    // true while a wake-up call to that engine has not been answered yet
     let micNet = null;        // on a live call that has heard no sound yet: { since, warned } (see THE "I CAN'T HEAR YOU" NET); null = not watching
     let goodbye = null;       // on a call, once the goodbye was chosen: { pick, asked, speaking } (see THE SPOKEN GOODBYE)
+    let bye = null;           // the caller said bye: { since, spoke, doneAt, quietSince, floor } (see HANG UP AFTER "BYE"); null = no
     let stopClock = null;     // stops the countdown
     let ticket = '';          // the entry ticket; kept only so it can be scrubbed out of any text
     let sessionId = '';       // the code of the typed chat in progress ('' = none yet)
@@ -276,6 +295,7 @@ const SodAvatar = (() => {
         askForTheGoodbye();                       // on a call: a few seconds before the end, the avatar is asked to say goodbye
         wakeTheMicIfAsleep();                     // on a call: asked again on every tick, in case a wake-up did not hold
         watchForADeadMic();                       // on a call: has any sound come from the microphone yet?
+        if (endAfterBye()) return;                // on a call: the caller said bye and the avatar has answered it
         draw();
       };
       stopClock = clock.every(tick, 250);
@@ -309,7 +329,7 @@ const SodAvatar = (() => {
     // Then: when the avatar has finished saying it, the bubble hangs up. If the avatar never says it
     // (the brain is down, or the kit cannot pass notes), the bubble still hangs up at 0 seconds, as before.
     function askForTheGoodbye() {
-      if (goodbye || !conversation || state.screen !== 'call' || state.phase !== 'live') return;
+      if (goodbye || bye || !conversation || state.screen !== 'call' || state.phase !== 'live') return;
       const left = secondsLeft();
       if (left === null || left > CONFIG.goodbyeLeadSeconds) return;
       goodbye = { pick: pickGoodbye(), asked: false, speaking: false };   // chosen once: this is never done twice for one call
@@ -325,6 +345,47 @@ const SodAvatar = (() => {
       if (!goodbye || !goodbye.asked) return;
       if (mode === 'speaking') { goodbye.speaking = true; return; }
       if (goodbye.speaking) timeIsUp();
+    }
+
+    // ---- HANG UP AFTER "BYE" (calls only; see the SETTINGS for the story) ----
+    // Is this message a goodbye and nothing else? Take the goodbye out; only small words may be left.
+    function isJustBye(text) {
+      const words = String(text).normalize('NFC').toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
+      if (!words.length || words.length > CONFIG.byeLongestWords) return false;
+      let rest = ' ' + words.join('  ') + ' ';                    // two spaces between words, so neighbours never share one
+      let found = false;
+      for (const phrase of CONFIG.byePhrases) {
+        const piece = ' ' + phrase.normalize('NFC').split(' ').join('  ') + ' ';
+        if (rest.includes(piece)) { found = true; rest = rest.split(piece).join(' '); }
+      }
+      return found && rest.split(' ').filter(Boolean).every((word) => CONFIG.byeSmallWords.includes(word));
+    }
+    // The caller said something. A goodbye starts the ending; any other words call it off.
+    function byeOrNot(text) {
+      if (goodbye || !/[\p{L}\p{N}]/u.test(text)) return;          // the time is ending the call already, or "..." (no words at all)
+      if (!isJustBye(text)) { bye = null; return; }
+      if (!bye) bye = { since: clock.now(), spoke: false, doneAt: 0, quietSince: 0, floor: Infinity };
+    }
+    // The avatar started or stopped speaking after the "bye". "Started, then stopped" = its goodbye was said.
+    function byeHeardMode(mode) {
+      if (!bye) return;
+      if (mode === 'speaking') { bye.spoke = true; bye.doneAt = 0; return; }
+      if (bye.spoke) { bye.doneAt = clock.now(); bye.quietSince = bye.doneAt; }
+    }
+    // Asked on every tick of the clock. Answers true when it ended the call.
+    function endAfterBye() {
+      if (!bye || !conversation || state.screen !== 'call' || state.phase !== 'live') return false;
+      const now = clock.now();
+      let level = NaN;
+      try { level = Number(conversation.getInputVolume()); } catch (_) { level = NaN; }     // this kit cannot tell: only the 2 seconds count
+      if (level < bye.floor) bye.floor = level;
+      if (level > bye.floor + CONFIG.byeVoiceStep) bye.quietSince = now;                    // maybe the caller talks again: wait for the words
+      const seconds = (moment) => (now - moment) / 1000;
+      const finished = bye.doneAt
+        ? seconds(bye.quietSince) >= CONFIG.byeQuietSeconds || seconds(bye.doneAt) >= CONFIG.byeLongestWaitSeconds
+        : state.mode !== 'speaking' && seconds(bye.since) >= CONFIG.byeNoAnswerSeconds;
+      if (finished) backHome(CONFIG.status.callEnded);
+      return finished;
     }
 
     // ---- KEEP THE MICROPHONE AWAKE (found on an Android phone, 26 Dec) ----
@@ -401,6 +462,7 @@ const SodAvatar = (() => {
       micEngine = null;                           // the call is over: its microphone engine is left alone from now on
       micWaking = false;
       goodbye = null;                             // the next call chooses its own goodbye
+      bye = null;                                 // the next caller has not said bye yet
       micNet = null;                              // the call is over: nobody is listened for
       state.screen = 'home';
       state.phase = 'idle';
@@ -505,6 +567,7 @@ const SodAvatar = (() => {
             if ((goodbye && goodbye.asked) || text.indexOf('[[time-is-up') !== -1) return;
             const fromCaller = said && (said.role === 'user' || said.source === 'user');
             if (fromCaller) theCallerIsHeard();     // ElevenLabs heard words: the microphone works
+            if (fromCaller) byeOrNot(text);         // a goodbye and nothing else? Then the call ends after the avatar's answer
             say(fromCaller ? 'you' : 'me', text);
             draw();
           },
@@ -512,6 +575,7 @@ const SodAvatar = (() => {
             if (serial !== mine || state.phase === 'idle') return;
             state.mode = now && now.mode === 'speaking' ? 'speaking' : 'listening';
             draw();
+            byeHeardMode(state.mode);               // after the caller's bye was answered, the clock ends the call
             goodbyeHeardMode(state.mode);           // after the goodbye was said, this ends the call
           },
         });
