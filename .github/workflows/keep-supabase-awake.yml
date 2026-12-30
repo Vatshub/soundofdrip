@@ -1,0 +1,32 @@
+# KEEP SUPABASE AWAKE
+# The avatar's database is on Supabase's Free plan, which pauses a project that sees too little
+# activity for a week. A paused database means a silent avatar. So GitHub asks it "are you awake?"
+# three times a day. It costs nothing, and it changes nothing on the website.
+name: Keep Supabase awake
+
+on:
+  schedule:
+    - cron: "23 1,9,17 * * *"   # 06:53, 14:53 and 22:53 in India (GitHub counts in UTC and can run late)
+  workflow_dispatch:            # adds a "Run workflow" button, to test it by hand
+
+permissions: {}                 # this job may not touch the repository at all
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ask the database if it is awake
+        env:
+          # The "publishable" key is made to be public: it can only ask this one harmless question.
+          # The avatar's chats, leads and limits stay locked to it.
+          SUPABASE_URL: https://uamglvcvrrgawblkwmgx.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: sb_publishable_wz6os2zV-Id3PZibBrTfGg_Z5p-6Vm_
+        run: |
+          # Ask, and try again up to 4 times if the network hiccups. A final failure makes this
+          # job red, and GitHub then emails the owner.
+          answer=$(curl --silent --show-error --fail --max-time 30 --retry 4 --retry-delay 15 --retry-all-errors \
+            --header "apikey: $SUPABASE_PUBLISHABLE_KEY" "$SUPABASE_URL/rest/v1/rpc/avatar_ping")
+          echo "Supabase answered: $answer"
+          # Only the exact word counts. Anything else is treated as a problem.
+          [ "$answer" = '"awake"' ]
